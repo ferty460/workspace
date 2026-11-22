@@ -1,6 +1,7 @@
 package com.example.workspace.finance.service;
 
 import com.example.workspace.core.exception.NotFoundException;
+import com.example.workspace.core.model.dto.PageResponse;
 import com.example.workspace.finance.mapper.OperationMapper;
 import com.example.workspace.finance.model.Account;
 import com.example.workspace.finance.model.Operation;
@@ -10,11 +11,13 @@ import com.example.workspace.finance.repository.AccountRepository;
 import com.example.workspace.finance.repository.OperationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 @Slf4j
 @Service
@@ -26,14 +29,15 @@ public class OperationService {
     private final OperationMapper operationMapper;
 
     @Transactional(readOnly = true)
-    public List<OperationResponseDto> getAllByAccountId(Long accountId, Long userId) {
+    public PageResponse<OperationResponseDto> getAllByAccountId(Long accountId, Long userId, int page, int size) {
         if (!accountRepository.existsByIdAndOwnerId(accountId, userId)) {
             throw new NotFoundException("Account not found");
         }
 
-        return operationRepository.findAllByAccountAndOwner(accountId, userId).stream()
-                .map(operationMapper::toDto)
-                .toList();
+        PageRequest pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "id"));
+        Page<Operation> operations = operationRepository.findAllByAccountAndOwner(accountId, userId, pageable);
+
+        return PageResponse.of(operations.map(operationMapper::toDto));
     }
 
     @Transactional(readOnly = true)

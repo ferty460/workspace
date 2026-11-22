@@ -1,6 +1,8 @@
 package com.example.workspace.finance.repository;
 
 import com.example.workspace.finance.model.Operation;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -25,11 +27,11 @@ public interface OperationRepository extends JpaRepository<Operation, Long> {
         SELECT o FROM Operation o
         JOIN o.account a
         WHERE a.id = :accountId AND a.owner.id = :ownerId
-        ORDER BY o.id DESC
     """)
-    List<Operation> findAllByAccountAndOwner(
+    Page<Operation> findAllByAccountAndOwner(
             @Param("accountId") Long accountId,
-            @Param("ownerId") Long ownerId
+            @Param("ownerId") Long ownerId,
+            Pageable pageable
     );
 
     @Modifying

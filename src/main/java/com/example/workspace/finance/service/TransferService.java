@@ -1,6 +1,7 @@
 package com.example.workspace.finance.service;
 
 import com.example.workspace.core.exception.NotFoundException;
+import com.example.workspace.core.model.dto.PageResponse;
 import com.example.workspace.finance.exception.InsufficientFundsException;
 import com.example.workspace.finance.exception.SameAccountTransferException;
 import com.example.workspace.finance.mapper.TransferMapper;
@@ -12,11 +13,11 @@ import com.example.workspace.finance.repository.AccountRepository;
 import com.example.workspace.finance.repository.TransferRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Instant;
-import java.util.List;
 
 @Slf4j
 @Service
@@ -64,10 +65,13 @@ public class TransferService {
     }
 
     @Transactional(readOnly = true)
-    public List<TransferResponseDto> getAll(Long userId) {
-        return transferRepository.findAllByOwnerId(userId).stream()
-                .map(transferMapper::toDto)
-                .toList();
+    public PageResponse<TransferResponseDto> getAll(Long userId, int page, int size) {
+        PageRequest pageable = PageRequest.of(
+                page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+        Page<Transfer> transfers = transferRepository.findAllByOwnerId(userId, pageable);
+
+        return PageResponse.of(transfers.map(transferMapper::toDto));
     }
 
     @Transactional(readOnly = true)

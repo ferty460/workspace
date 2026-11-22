@@ -1,17 +1,18 @@
 package com.example.workspace.finance.controller;
 
 import com.example.workspace.auth.model.UserPrincipal;
+import com.example.workspace.core.model.dto.PageResponse;
 import com.example.workspace.finance.model.dto.TransferRequestDto;
 import com.example.workspace.finance.model.dto.TransferResponseDto;
 import com.example.workspace.finance.service.TransferService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/transfers")
@@ -30,10 +31,14 @@ public class TransferController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TransferResponseDto>> list(
+    public ResponseEntity<PageResponse<TransferResponseDto>> list(
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return ResponseEntity.ok(transferService.getAll(principal.user().getId()));
+        return ResponseEntity.ok(
+                transferService.getAll(principal.user().getId(), page, size)
+        );
     }
 
     @GetMapping("/{transferId}")

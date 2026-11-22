@@ -1,17 +1,18 @@
 package com.example.workspace.finance.controller;
 
 import com.example.workspace.auth.model.UserPrincipal;
+import com.example.workspace.core.model.dto.PageResponse;
 import com.example.workspace.finance.model.dto.OperationRequestDto;
 import com.example.workspace.finance.model.dto.OperationResponseDto;
 import com.example.workspace.finance.service.OperationService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/operations")
@@ -21,11 +22,13 @@ public class OperationController {
     private final OperationService operationService;
 
     @GetMapping
-    public ResponseEntity<List<OperationResponseDto>> list(
+    public ResponseEntity<PageResponse<OperationResponseDto>> list(
             @RequestParam Long accountId,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return ResponseEntity.ok(operationService.getAllByAccountId(accountId, principal.user().getId()));
+        return ResponseEntity.ok(operationService.getAllByAccountId(accountId, principal.user().getId(), page, size));
     }
 
     @GetMapping("/{operationId}")

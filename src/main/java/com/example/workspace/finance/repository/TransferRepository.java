@@ -1,6 +1,8 @@
 package com.example.workspace.finance.repository;
 
 import com.example.workspace.finance.model.Transfer;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -28,8 +30,10 @@ public interface TransferRepository extends JpaRepository<Transfer, Long> {
         JOIN FETCH t.fromAccount fa
         JOIN FETCH t.toAccount ta
         WHERE fa.owner.id = :ownerId AND ta.owner.id = :ownerId
-        ORDER BY t.createdAt DESC
     """)
-    List<Transfer> findAllByOwnerId(@Param("ownerId") Long ownerId);
+    Page<Transfer> findAllByOwnerId(
+            @Param("ownerId") Long ownerId,
+            Pageable pageable
+    );
 
 }
