@@ -52,7 +52,6 @@ public class TransferService {
         transfer.setToAccount(to);
         transfer.setAmount(dto.amount());
         transfer.setDescription(dto.description());
-        transfer.setCreatedAt(Instant.now());
         Transfer saved = transferRepository.save(transfer);
 
         from.setMoney(from.getMoney().subtract(dto.amount()));

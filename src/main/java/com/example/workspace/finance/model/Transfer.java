@@ -1,5 +1,6 @@
 package com.example.workspace.finance.model;
 
+import com.example.workspace.core.model.AuditableEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -7,7 +8,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 
 @Entity
 @Table(name = "transfers", indexes = {
@@ -19,7 +19,7 @@ import java.time.Instant;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Transfer {
+public class Transfer extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,8 +38,5 @@ public class Transfer {
 
     @Column(length = 4096)
     private String description;
-
-    @Column(nullable = false)
-    private Instant createdAt;
 
 }

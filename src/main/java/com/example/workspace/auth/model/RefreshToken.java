@@ -1,5 +1,6 @@
 package com.example.workspace.auth.model;
 
+import com.example.workspace.core.model.AuditableEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.Instant;
@@ -14,7 +15,7 @@ import java.time.Instant;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class RefreshToken {
+public class RefreshToken extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,8 +40,5 @@ public class RefreshToken {
     private String userAgent;
 
     private String ip;
-
-    @Column(nullable = false)
-    private Instant createdAt;
 
 }

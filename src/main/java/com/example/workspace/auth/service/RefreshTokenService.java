@@ -39,7 +39,6 @@ public class RefreshTokenService {
         entity.setExpiresAt(Instant.now().plus(REFRESH_TTL));
         entity.setUserAgent(userAgent);
         entity.setIp(ip);
-        entity.setCreatedAt(Instant.now());
 
         refreshTokenRepository.save(entity);
 
