@@ -2,6 +2,7 @@ package com.example.workspace.auth.service;
 
 import com.example.workspace.auth.exception.InvalidCredentialsException;
 import com.example.workspace.auth.exception.UserAlreadyExistsException;
+import com.example.workspace.auth.mapper.UserMapper;
 import com.example.workspace.auth.model.RevokedAccessToken;
 import com.example.workspace.auth.model.Role;
 import com.example.workspace.auth.model.User;
@@ -34,11 +35,12 @@ import java.util.Objects;
 public class AuthService {
 
     private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final AuthenticationManager authenticationManager;
+    private final UserMapper userMapper;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final RevokedAccessTokenRepository revokedAccessTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
 
     @Transactional
     public UserResponseDto register(AuthRequestDto requestDto) {
@@ -51,7 +53,7 @@ public class AuthService {
 
         try {
             User saved = userRepository.save(user);
-            return new UserResponseDto(saved.getId(), saved.getLogin());
+            return userMapper.toDto(saved);
         } catch (DataIntegrityViolationException e) {
             throw new UserAlreadyExistsException(login);
         }

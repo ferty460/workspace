@@ -3,6 +3,7 @@ package com.example.workspace.finance.service;
 import com.example.workspace.auth.model.User;
 import com.example.workspace.core.exception.NotFoundException;
 import com.example.workspace.finance.exception.AccountAlreadyExistsException;
+import com.example.workspace.finance.mapper.AccountMapper;
 import com.example.workspace.finance.model.Account;
 import com.example.workspace.finance.model.dto.AccountDetailsDto;
 import com.example.workspace.finance.model.dto.AccountRequestDto;
@@ -24,6 +25,7 @@ public class AccountService {
 
     private final AccountRepository accountRepository;
     private final OperationRepository operationRepository;
+    private final AccountMapper accountMapper;
 
     @Transactional
     public AccountResponseDto create(AccountRequestDto dto, User owner) {
@@ -34,9 +36,8 @@ public class AccountService {
             throw new AccountAlreadyExistsException(name);
         }
 
-        Account account = new Account();
+        Account account = accountMapper.toEntity(dto);
         account.setName(name);
-        account.setMoney(dto.balance());
         account.setOwner(owner);
 
         if (dto.includeInTotalBalance() != null) {
@@ -46,20 +47,22 @@ public class AccountService {
         Account saved = accountRepository.save(account);
         log.info("Account created: id={}, ownerId={}", saved.getId(), userId);
 
-        return toDto(saved);
+        return accountMapper.toDto(saved);
     }
 
     @Transactional(readOnly = true)
     public AccountDetailsDto get(Long accountId, Long userId) {
         Account account = loadOwnedForUpdate(accountId, userId);
-        return toDetailsDto(account);
+        long count = operationRepository.countByAccountId(accountId);
+
+        return accountMapper.toDetailsDto(account, count);
     }
 
     @Transactional(readOnly = true)
     public List<AccountResponseDto> getByOwnerId(Long userId) {
         return accountRepository.findAllByOwnerId(userId)
                 .stream()
-                .map(this::toDto)
+                .map(accountMapper::toDto)
                 .toList();
     }
 
@@ -85,7 +88,7 @@ public class AccountService {
             account.setIncludeInTotalBalance(dto.includeInTotalBalance());
         }
 
-        return toDto(account);
+        return accountMapper.toDto(account);
     }
 
     @Transactional
@@ -101,21 +104,6 @@ public class AccountService {
     private Account loadOwnedForUpdate(Long accountId, Long userId) {
         return accountRepository.findByIdAndOwnerIdForUpdate(accountId, userId)
                 .orElseThrow(() -> new NotFoundException("Account not found"));
-    }
-
-    private AccountResponseDto toDto(Account a) {
-        return new AccountResponseDto(a.getId(), a.getName(), a.getMoney(), a.isIncludeInTotalBalance());
-    }
-
-    private AccountDetailsDto toDetailsDto(Account saved) {
-        long count = operationRepository.countByAccountId(saved.getId());
-        return new AccountDetailsDto(
-                saved.getId(),
-                saved.getName(),
-                saved.getMoney(),
-                count,
-                saved.isIncludeInTotalBalance()
-        );
     }
 
 }

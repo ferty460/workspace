@@ -3,6 +3,7 @@ package com.example.workspace.finance.service;
 import com.example.workspace.core.exception.NotFoundException;
 import com.example.workspace.finance.exception.InsufficientFundsException;
 import com.example.workspace.finance.exception.SameAccountTransferException;
+import com.example.workspace.finance.mapper.TransferMapper;
 import com.example.workspace.finance.model.Account;
 import com.example.workspace.finance.model.Transfer;
 import com.example.workspace.finance.model.dto.TransferRequestDto;
@@ -24,6 +25,7 @@ public class TransferService {
 
     private final AccountRepository accountRepository;
     private final TransferRepository transferRepository;
+    private final TransferMapper transferMapper;
 
     @Transactional
     public TransferResponseDto transfer(TransferRequestDto dto, Long userId) {
@@ -47,11 +49,10 @@ public class TransferService {
             throw new InsufficientFundsException(from.getId(), from.getMoney(), dto.amount());
         }
 
-        Transfer transfer = new Transfer();
+        Transfer transfer = transferMapper.toEntity(dto);
         transfer.setFromAccount(from);
         transfer.setToAccount(to);
-        transfer.setAmount(dto.amount());
-        transfer.setDescription(dto.description());
+
         Transfer saved = transferRepository.save(transfer);
 
         from.setMoney(from.getMoney().subtract(dto.amount()));
@@ -59,13 +60,13 @@ public class TransferService {
 
         log.info("Transfer completed: id={}, from={}, to={}, amount={}", saved.getId(), fromId, toId, dto.amount());
 
-        return toDto(saved);
+        return transferMapper.toDto(saved);
     }
 
     @Transactional(readOnly = true)
     public List<TransferResponseDto> getAll(Long userId) {
         return transferRepository.findAllByOwnerId(userId).stream()
-                .map(this::toDto)
+                .map(transferMapper::toDto)
                 .toList();
     }
 
@@ -73,18 +74,7 @@ public class TransferService {
     public TransferResponseDto get(Long transferId, Long userId) {
         Transfer transfer = transferRepository.findByIdAndOwnerId(transferId, userId)
                 .orElseThrow(() -> new NotFoundException("Transfer not found"));
-        return toDto(transfer);
-    }
-
-    private TransferResponseDto toDto(Transfer transfer) {
-        return new TransferResponseDto(
-                transfer.getId(),
-                transfer.getFromAccount().getId(),
-                transfer.getToAccount().getId(),
-                transfer.getAmount(),
-                transfer.getDescription(),
-                transfer.getCreatedAt()
-        );
+        return transferMapper.toDto(transfer);
     }
 
     private Account loadOwnedForUpdate(Long accountId, Long userId) {

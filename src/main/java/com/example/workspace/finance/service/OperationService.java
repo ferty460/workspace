@@ -1,6 +1,7 @@
 package com.example.workspace.finance.service;
 
 import com.example.workspace.core.exception.NotFoundException;
+import com.example.workspace.finance.mapper.OperationMapper;
 import com.example.workspace.finance.model.Account;
 import com.example.workspace.finance.model.Operation;
 import com.example.workspace.finance.model.dto.OperationRequestDto;
@@ -22,6 +23,7 @@ public class OperationService {
 
     private final OperationRepository operationRepository;
     private final AccountRepository accountRepository;
+    private final OperationMapper operationMapper;
 
     @Transactional(readOnly = true)
     public List<OperationResponseDto> getAllByAccountId(Long accountId, Long userId) {
@@ -30,7 +32,7 @@ public class OperationService {
         }
 
         return operationRepository.findAllByAccountAndOwner(accountId, userId).stream()
-                .map(this::toDto)
+                .map(operationMapper::toDto)
                 .toList();
     }
 
@@ -38,25 +40,22 @@ public class OperationService {
     public OperationResponseDto getById(Long operationId, Long userId) {
         Operation op = operationRepository.findByIdAndAccountOwnerId(operationId, userId)
                 .orElseThrow(() -> new NotFoundException("Operation not found"));
-        return toDto(op);
+        return operationMapper.toDto(op);
     }
 
     @Transactional
     public OperationResponseDto create(Long accountId, OperationRequestDto dto, Long userId) {
         Account account = loadOwnedAccountForUpdate(accountId, userId);
 
-        Operation op = new Operation();
+        Operation op = operationMapper.toEntity(dto);
         op.setAccount(account);
-        op.setType(dto.type());
-        op.setAmount(dto.amount());
-        op.setDescription(dto.description());
 
         Operation saved = operationRepository.save(op);
         applyDelta(account, saved.signedAmount());
 
         log.info("Operation created: id={}, accountId={}, type={}, amount={}",
                 saved.getId(), accountId, saved.getType(), saved.getAmount());
-        return toDto(saved);
+        return operationMapper.toDto(saved);
     }
 
     @Transactional
@@ -71,35 +70,31 @@ public class OperationService {
         if (moving) {
             Long first = Math.min(oldAccountId, dto.accountId());
             Long second = Math.max(oldAccountId, dto.accountId());
+
             Account firstAcc = loadOwnedAccountForUpdate(first, userId);
             Account secondAcc = loadOwnedAccountForUpdate(second, userId);
-
             Account oldAccount = first.equals(oldAccountId) ? firstAcc : secondAcc;
             Account targetAccount = first.equals(dto.accountId()) ? firstAcc : secondAcc;
 
+            operationMapper.updateEntityFromDto(dto, op);
             op.setAccount(targetAccount);
-            op.setType(dto.type());
-            op.setAmount(dto.amount());
-            op.setDescription(dto.description());
 
             BigDecimal newSigned = op.signedAmount();
             applyDelta(oldAccount, oldSigned.negate());
             applyDelta(targetAccount, newSigned);
-
             log.info("Operation moved: id={}, {} -> {}", operationId, oldAccountId, targetAccount.getId());
-            return toDto(op);
+
+            return operationMapper.toDto(op);
         }
 
         Account account = loadOwnedAccountForUpdate(oldAccountId, userId);
-        op.setType(dto.type());
-        op.setAmount(dto.amount());
-        op.setDescription(dto.description());
+        operationMapper.updateEntityFromDto(dto, op);
 
         BigDecimal newSigned = op.signedAmount();
         applyDelta(account, newSigned.subtract(oldSigned));
 
         log.info("Operation updated: id={}, accountId={}", operationId, account.getId());
-        return toDto(op);
+        return operationMapper.toDto(op);
     }
 
     @Transactional
@@ -112,16 +107,6 @@ public class OperationService {
         operationRepository.delete(op);
 
         log.info("Operation deleted: id={}, accountId={}", operationId, account.getId());
-    }
-
-    private OperationResponseDto toDto(Operation op) {
-        return new OperationResponseDto(
-                op.getId(),
-                op.getAccount().getId(),
-                op.getType(),
-                op.getAmount(),
-                op.getDescription()
-        );
     }
 
     private void applyDelta(Account account, BigDecimal delta) {
