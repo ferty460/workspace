@@ -23,7 +23,12 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     boolean existsByIdAndOwnerId(Long id, Long ownerId);
 
-    @Query("SELECT COALESCE(SUM(a.money), 0) FROM Account a WHERE a.owner.id = :ownerId")
+    @Query("""
+        SELECT COALESCE(SUM(a.money), 0)
+        FROM Account a
+        WHERE a.owner.id = :ownerId
+          AND a.includeInTotalBalance = true
+    """)
     BigDecimal sumMoneyByOwnerId(@Param("ownerId") Long ownerId);
 
 }

@@ -6,7 +6,8 @@ public record AccountResponseDto(
 
         Long id,
         String name,
-        BigDecimal money
+        BigDecimal money,
+        boolean includeInTotalBalance
 
 ) {
 }

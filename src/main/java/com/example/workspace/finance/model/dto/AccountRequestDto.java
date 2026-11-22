@@ -12,7 +12,9 @@ public record AccountRequestDto(
 
         @NotNull
         @Digits(integer = 17, fraction = 2)
-        BigDecimal balance
+        BigDecimal balance,
+
+        Boolean includeInTotalBalance
 
 ) {
 }

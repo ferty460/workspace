@@ -39,6 +39,10 @@ public class AccountService {
         account.setMoney(dto.balance());
         account.setOwner(owner);
 
+        if (dto.includeInTotalBalance() != null) {
+            account.setIncludeInTotalBalance(dto.includeInTotalBalance());
+        }
+
         Account saved = accountRepository.save(account);
         log.info("Account created: id={}, ownerId={}", saved.getId(), userId);
 
@@ -69,16 +73,17 @@ public class AccountService {
         Account account = loadOwnedForUpdate(accountId, userId);
         String newName = dto.name().trim();
 
-        if (account.getName().equalsIgnoreCase(newName)) {
-            return toDto(account);
+        if (!account.getName().equalsIgnoreCase(newName)) {
+            if (accountRepository.existsByOwnerIdAndNameIgnoreCase(userId, newName)) {
+                throw new AccountAlreadyExistsException(newName);
+            }
+            account.setName(newName);
         }
-
-        if (accountRepository.existsByOwnerIdAndNameIgnoreCase(userId, newName)) {
-            throw new AccountAlreadyExistsException(newName);
-        }
-
-        account.setName(newName);
         account.setMoney(dto.balance());
+
+        if (dto.includeInTotalBalance() != null) {
+            account.setIncludeInTotalBalance(dto.includeInTotalBalance());
+        }
 
         return toDto(account);
     }
@@ -99,12 +104,18 @@ public class AccountService {
     }
 
     private AccountResponseDto toDto(Account a) {
-        return new AccountResponseDto(a.getId(), a.getName(), a.getMoney());
+        return new AccountResponseDto(a.getId(), a.getName(), a.getMoney(), a.isIncludeInTotalBalance());
     }
 
     private AccountDetailsDto toDetailsDto(Account saved) {
         long count = operationRepository.countByAccountId(saved.getId());
-        return new AccountDetailsDto(saved.getId(), saved.getName(), saved.getMoney(), count);
+        return new AccountDetailsDto(
+                saved.getId(),
+                saved.getName(),
+                saved.getMoney(),
+                count,
+                saved.isIncludeInTotalBalance()
+        );
     }
 
 }

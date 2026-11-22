@@ -7,7 +7,8 @@ public record AccountDetailsDto(
         Long id,
         String name,
         BigDecimal money,
-        long operationsCount
+        long operationsCount,
+        boolean includeInTotalBalance
 
 ) {
 }

@@ -32,6 +32,9 @@ public class Account extends AuditableEntity {
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
 
+    @Column(nullable = false)
+    private boolean includeInTotalBalance = true;
+
     @Version
     private Long version;
 
