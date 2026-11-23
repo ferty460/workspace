@@ -1,4 +1,4 @@
-package com.example.workspace.service;
+package com.example.workspace.auth.service;
 
 import com.example.workspace.auth.exception.InvalidCredentialsException;
 import com.example.workspace.auth.exception.UserAlreadyExistsException;

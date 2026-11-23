@@ -1,4 +1,4 @@
-package com.example.workspace.service;
+package com.example.workspace.auth.service;
 
 import com.example.workspace.auth.config.JwtProperties;
 import com.example.workspace.auth.service.JwtService;

@@ -1,4 +1,4 @@
-package com.example.workspace.security;
+package com.example.workspace.auth.security;
 
 import com.example.workspace.auth.config.JwtProperties;
 import com.example.workspace.auth.model.Role;
