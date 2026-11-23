@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 @Table(name = "transfers", indexes = {
         @Index(name = "idx_transfers_from", columnList = "from_account_id"),
         @Index(name = "idx_transfers_to", columnList = "to_account_id"),
-        @Index(name = "idx_transfers_created", columnList = "createdAt"),
+        @Index(name = "idx_transfers_created", columnList = "created_at"),
 })
 @Getter
 @Setter

@@ -12,6 +12,7 @@ import com.example.workspace.finance.repository.AccountRepository;
 import com.example.workspace.finance.repository.OperationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,7 +61,7 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public List<AccountResponseDto> getByOwnerId(Long userId) {
-        return accountRepository.findAllByOwnerId(userId)
+        return accountRepository.findAllByOwnerId(userId, Sort.by(Sort.Direction.DESC, "createdAt"))
                 .stream()
                 .map(accountMapper::toDto)
                 .toList();

@@ -2,6 +2,7 @@ package com.example.workspace.finance.repository;
 
 import com.example.workspace.finance.model.Account;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -13,7 +14,7 @@ import java.util.Optional;
 
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
-    List<Account> findAllByOwnerId(Long ownerId);
+    List<Account> findAllByOwnerId(Long ownerId, Sort sort);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Account a WHERE a.id = :id AND a.owner.id = :ownerId")

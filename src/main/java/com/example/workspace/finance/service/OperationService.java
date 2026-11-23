@@ -34,7 +34,9 @@ public class OperationService {
             throw new NotFoundException("Account not found");
         }
 
-        PageRequest pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "id"));
+        PageRequest pageable = PageRequest.of(
+                page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt")
+        );
         Page<Operation> operations = operationRepository.findAllByAccountAndOwner(accountId, userId, pageable);
 
         return PageResponse.of(operations.map(operationMapper::toDto));
