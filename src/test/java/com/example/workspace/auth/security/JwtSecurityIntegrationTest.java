@@ -12,12 +12,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -28,6 +30,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -49,12 +52,14 @@ class JwtSecurityIntegrationTest {
         registry.add("spring.datasource.password", postgres::getPassword);
     }
 
-    private static final String PROTECTED_ENDPOINT = "/api/users";
-    private static final String PUBLIC_ENDPOINT = "/api/home";
+    private static final String PROTECTED_ENDPOINT = "/api/accounts";
     private static final String ADMIN_ENDPOINT = "/api/admin/ping";
+    private static final String PUBLIC_LOGIN_ENDPOINT = "/api/auth/login";
+    private static final String LOGOUT_ENDPOINT = "/api/auth/logout";
 
     @Autowired MockMvc mockMvc;
     @Autowired JwtService jwtService;
+    @Autowired JwtProperties jwtProperties;
     @Autowired UserRepository userRepository;
     @Autowired PasswordEncoder passwordEncoder;
 
@@ -92,10 +97,20 @@ class JwtSecurityIntegrationTest {
                 .build();
     }
 
-    private JwtService jwtWith(Duration ttl) {
+    private JwtService jwtWithTtl(Duration ttl) {
         return new JwtService(new JwtProperties(
-                "test-secret-key-at-least-32-bytes-long!!",
-                ttl, "workspace", "workspace-api"));
+                jwtProperties.secret(),
+                ttl,
+                jwtProperties.issuer(),
+                jwtProperties.audience()));
+    }
+
+    private JwtService jwtWithForeignSecret(String secret) {
+        return new JwtService(new JwtProperties(
+                secret,
+                jwtProperties.accessTokenTtl(),
+                jwtProperties.issuer(),
+                jwtProperties.audience()));
     }
 
     @Nested
@@ -114,39 +129,33 @@ class JwtSecurityIntegrationTest {
         void returns200WithValidToken() throws Exception {
             String token = jwtService.generateAccessToken(alice());
 
-            mockMvc.perform(get(PROTECTED_ENDPOINT)
-                            .header("Authorization", "Bearer " + token))
+            mockMvc.perform(get(PROTECTED_ENDPOINT).header("Authorization", "Bearer " + token))
                     .andExpect(status().isOk());
         }
 
         @Test
         @DisplayName("returns 401 with a malformed token")
         void returns401WithMalformedToken() throws Exception {
-            mockMvc.perform(get(PROTECTED_ENDPOINT)
-                            .header("Authorization", "Bearer garbage.token.here"))
+            mockMvc.perform(get(PROTECTED_ENDPOINT).header("Authorization", "Bearer garbage.token.here"))
                     .andExpect(status().isUnauthorized());
         }
 
         @Test
         @DisplayName("returns 401 with a token signed by a different key")
         void returns401WithTokenSignedByDifferentKey() throws Exception {
-            JwtService foreign = new JwtService(new JwtProperties(
-                    "another-secret-key-at-least-32-bytes-long!!",
-                    Duration.ofMinutes(15), "workspace", "workspace-api"));
-            String token = foreign.generateAccessToken(alice());
+            String token = jwtWithForeignSecret("another-secret-key-at-least-32-bytes-long!!")
+                    .generateAccessToken(alice());
 
-            mockMvc.perform(get(PROTECTED_ENDPOINT)
-                            .header("Authorization", "Bearer " + token))
+            mockMvc.perform(get(PROTECTED_ENDPOINT).header("Authorization", "Bearer " + token))
                     .andExpect(status().isUnauthorized());
         }
 
         @Test
         @DisplayName("returns 401 with an expired token")
         void returns401WithExpiredToken() throws Exception {
-            String token = jwtWith(Duration.ofSeconds(-60)).generateAccessToken(alice());
+            String token = jwtWithTtl(Duration.ofSeconds(-60)).generateAccessToken(alice());
 
-            mockMvc.perform(get(PROTECTED_ENDPOINT)
-                            .header("Authorization", "Bearer " + token))
+            mockMvc.perform(get(PROTECTED_ENDPOINT).header("Authorization", "Bearer " + token))
                     .andExpect(status().isUnauthorized());
         }
 
@@ -155,8 +164,7 @@ class JwtSecurityIntegrationTest {
         void returns401WithNonBearerScheme() throws Exception {
             String token = jwtService.generateAccessToken(alice());
 
-            mockMvc.perform(get(PROTECTED_ENDPOINT)
-                            .header("Authorization", "Basic " + token))
+            mockMvc.perform(get(PROTECTED_ENDPOINT).header("Authorization", "Basic " + token))
                     .andExpect(status().isUnauthorized());
         }
     }
@@ -170,8 +178,7 @@ class JwtSecurityIntegrationTest {
         void returns403ForPlainUser() throws Exception {
             String token = jwtService.generateAccessToken(alice());
 
-            mockMvc.perform(get(ADMIN_ENDPOINT)
-                            .header("Authorization", "Bearer " + token))
+            mockMvc.perform(get(ADMIN_ENDPOINT).header("Authorization", "Bearer " + token))
                     .andExpect(status().isForbidden());
         }
 
@@ -180,8 +187,7 @@ class JwtSecurityIntegrationTest {
         void returns200ForAdmin() throws Exception {
             String token = jwtService.generateAccessToken(admin());
 
-            mockMvc.perform(get(ADMIN_ENDPOINT)
-                            .header("Authorization", "Bearer " + token))
+            mockMvc.perform(get(ADMIN_ENDPOINT).header("Authorization", "Bearer " + token))
                     .andExpect(status().isOk());
         }
 
@@ -191,6 +197,7 @@ class JwtSecurityIntegrationTest {
             mockMvc.perform(get(ADMIN_ENDPOINT))
                     .andExpect(status().isUnauthorized());
         }
+
     }
 
     @Nested
@@ -198,21 +205,52 @@ class JwtSecurityIntegrationTest {
     class PublicEndpoint {
 
         @Test
-        @DisplayName("is accessible without a token")
+        @DisplayName("is accessible without a token (login reaches controller, not blocked by 401)")
         void isAccessibleWithoutToken() throws Exception {
-            mockMvc.perform(get(PUBLIC_ENDPOINT))
-                    .andExpect(status().isOk());
+            MockHttpServletRequestBuilder content = post(PUBLIC_LOGIN_ENDPOINT)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"login":"nobody","password":"wrong123"}
+                            """);
+
+            mockMvc.perform(content).andExpect(status().isUnauthorized());
         }
 
         @Test
         @DisplayName("is accessible with a valid token")
         void isAccessibleWithValidToken() throws Exception {
             String token = jwtService.generateAccessToken(alice());
+            MockHttpServletRequestBuilder content = post(PUBLIC_LOGIN_ENDPOINT)
+                    .header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"login":"alice","password":"secret123"}
+                            """);
 
-            mockMvc.perform(get(PUBLIC_ENDPOINT)
-                            .header("Authorization", "Bearer " + token))
-                    .andExpect(status().isOk());
+            mockMvc.perform(content).andExpect(status().isOk());
         }
+
+    }
+
+    @Nested
+    @DisplayName("logout endpoint")
+    class LogoutEndpoint {
+
+        @Test
+        @DisplayName("returns 401 without a token")
+        void returns401WithoutToken() throws Exception {
+            mockMvc.perform(post(LOGOUT_ENDPOINT)).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("returns 204 with a valid Bearer token")
+        void returns204WithValidToken() throws Exception {
+            String token = jwtService.generateAccessToken(alice());
+
+            mockMvc.perform(post(LOGOUT_ENDPOINT).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isNoContent());
+        }
+
     }
 
 }

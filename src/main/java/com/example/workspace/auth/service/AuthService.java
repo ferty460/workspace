@@ -44,7 +44,7 @@ public class AuthService {
 
     @Transactional
     public UserResponseDto register(AuthRequestDto requestDto) {
-        String login = requestDto.login();
+        String login = requestDto.login().trim();
 
         User user = new User();
         user.setLogin(login);

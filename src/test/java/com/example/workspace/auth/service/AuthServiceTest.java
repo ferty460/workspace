@@ -2,12 +2,11 @@ package com.example.workspace.auth.service;
 
 import com.example.workspace.auth.exception.InvalidCredentialsException;
 import com.example.workspace.auth.exception.UserAlreadyExistsException;
+import com.example.workspace.auth.mapper.UserMapper;
 import com.example.workspace.auth.model.RevokedAccessToken;
-import com.example.workspace.auth.service.AuthService;
-import com.example.workspace.auth.service.JwtService;
-import com.example.workspace.auth.service.RefreshTokenService;
 import com.example.workspace.auth.model.Role;
 import com.example.workspace.auth.model.User;
+import com.example.workspace.auth.model.UserPrincipal;
 import com.example.workspace.auth.model.dto.AuthRequestDto;
 import com.example.workspace.auth.model.dto.AuthResponseDto;
 import com.example.workspace.auth.model.dto.UserResponseDto;
@@ -45,12 +44,11 @@ import static org.mockito.Mockito.*;
 class AuthServiceTest {
 
     @Mock UserRepository userRepository;
+    @Mock UserMapper userMapper;
     @Mock PasswordEncoder passwordEncoder;
     @Mock AuthenticationManager authenticationManager;
-    @Mock
-    JwtService jwtService;
-    @Mock
-    RefreshTokenService refreshTokenService;
+    @Mock JwtService jwtService;
+    @Mock RefreshTokenService refreshTokenService;
     @Mock RevokedAccessTokenRepository revokedAccessTokenRepository;
 
     @InjectMocks
@@ -63,6 +61,18 @@ class AuthServiceTest {
                 .withUsername("alice")
                 .password("x")
                 .authorities("ROLE_USER")
+                .build();
+    }
+
+    private User user(Long id) {
+        return new User(id, "alice", "hash", Role.USER);
+    }
+
+    private Claims claimsOf(String jti) {
+        return Jwts.claims()
+                .id(jti)
+                .issuer("workspace")
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
                 .build();
     }
 
@@ -79,17 +89,21 @@ class AuthServiceTest {
 
             assertThatThrownBy(() -> authService.register(request))
                     .isInstanceOf(UserAlreadyExistsException.class);
+
+            verify(userMapper, never()).toDto(any());
         }
 
         @Test
-        @DisplayName("encodes the password and saves the user with ROLE_USER")
-        void encodesPasswordAndSaves() {
+        @DisplayName("encodes password, sets ROLE_USER, saves and maps to dto")
+        void encodesPasswordSavesAndMaps() {
             when(passwordEncoder.encode("secret123")).thenReturn("encoded");
             when(userRepository.save(any(User.class))).thenAnswer(inv -> {
                 User u = inv.getArgument(0);
                 u.setId(42L);
                 return u;
             });
+            when(userMapper.toDto(any(User.class)))
+                    .thenReturn(new UserResponseDto(42L, "alice"));
 
             UserResponseDto response = authService.register(request);
 
@@ -101,7 +115,11 @@ class AuthServiceTest {
             User saved = captor.getValue();
             assertThat(saved.getPassword()).isEqualTo("encoded");
             assertThat(saved.getRole()).isEqualTo(Role.USER);
+            assertThat(saved.getLogin()).isEqualTo("alice");
+
+            verify(userMapper).toDto(saved);
         }
+
     }
 
     @Nested
@@ -113,12 +131,11 @@ class AuthServiceTest {
         void returnsTokensOnSuccess() {
             UserDetails principal = principal();
             Authentication authentication = mock(Authentication.class);
-            User user = new User(1L, "alice", "hash", Role.USER);
 
             when(authentication.getPrincipal()).thenReturn(principal);
             when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                     .thenReturn(authentication);
-            when(userRepository.findByLogin("alice")).thenReturn(Optional.of(user));
+            when(userRepository.findByLogin("alice")).thenReturn(Optional.of(user(1L)));
             when(jwtService.generateAccessToken(principal)).thenReturn("access-token");
             when(refreshTokenService.createRefreshToken(eq(1L), isNull(), anyString(), anyString()))
                     .thenReturn("refresh-token");
@@ -134,12 +151,11 @@ class AuthServiceTest {
         void passesMetadataToRefreshService() {
             UserDetails principal = principal();
             Authentication authentication = mock(Authentication.class);
-            User user = new User(1L, "alice", "hash", Role.USER);
 
             when(authentication.getPrincipal()).thenReturn(principal);
             when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                     .thenReturn(authentication);
-            when(userRepository.findByLogin("alice")).thenReturn(Optional.of(user));
+            when(userRepository.findByLogin("alice")).thenReturn(Optional.of(user(1L)));
             when(jwtService.generateAccessToken(principal)).thenReturn("access-token");
             when(refreshTokenService.createRefreshToken(anyLong(), isNull(), anyString(), anyString()))
                     .thenReturn("refresh-token");
@@ -158,8 +174,26 @@ class AuthServiceTest {
             assertThatThrownBy(() -> authService.login(request, "UA", "ip"))
                     .isInstanceOf(InvalidCredentialsException.class);
 
+            verifyNoInteractions(jwtService, refreshTokenService, userRepository);
+        }
+
+        @Test
+        @DisplayName("throws NotFoundException when authenticated principal has no matching user row")
+        void throwsWhenPrincipalUserMissing() {
+            UserDetails principal = principal();
+            Authentication authentication = mock(Authentication.class);
+
+            when(authentication.getPrincipal()).thenReturn(principal);
+            when(authenticationManager.authenticate(any()))
+                    .thenReturn(authentication);
+            when(userRepository.findByLogin("alice")).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> authService.login(request, "UA", "ip"))
+                    .isInstanceOf(com.example.workspace.core.exception.NotFoundException.class);
+
             verifyNoInteractions(jwtService, refreshTokenService);
         }
+
     }
 
     @Nested
@@ -169,11 +203,9 @@ class AuthServiceTest {
         @Test
         @DisplayName("returns new access token and forwards new refresh token")
         void returnsNewTokens() {
-            User user = new User(1L, "alice", "hash", Role.USER);
-
             when(refreshTokenService.rotate("old-refresh", "UA", "ip"))
                     .thenReturn(new RefreshTokenService.RotationResult(1L, "new-refresh"));
-            when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+            when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L)));
             when(jwtService.generateAccessToken(any(UserDetails.class)))
                     .thenReturn("new-access");
 
@@ -181,6 +213,24 @@ class AuthServiceTest {
 
             assertThat(result.accessToken()).isEqualTo("new-access");
             assertThat(result.refreshToken()).isEqualTo("new-refresh");
+        }
+
+        @Test
+        @DisplayName("builds UserPrincipal from the user loaded by rotation userId")
+        void buildsPrincipalFromLoadedUser() {
+            User loaded = user(1L);
+            when(refreshTokenService.rotate(anyString(), anyString(), anyString()))
+                    .thenReturn(new RefreshTokenService.RotationResult(1L, "new-refresh"));
+            when(userRepository.findById(1L)).thenReturn(Optional.of(loaded));
+            when(jwtService.generateAccessToken(any(UserDetails.class)))
+                    .thenReturn("new-access");
+
+            authService.refresh("old-refresh", "UA", "ip");
+
+            ArgumentCaptor<UserDetails> captor = ArgumentCaptor.forClass(UserDetails.class);
+            verify(jwtService).generateAccessToken(captor.capture());
+            assertThat(captor.getValue()).isInstanceOf(UserPrincipal.class);
+            assertThat(((UserPrincipal) captor.getValue()).user()).isSameAs(loaded);
         }
 
         @Test
@@ -192,20 +242,15 @@ class AuthServiceTest {
 
             assertThatThrownBy(() -> authService.refresh("old", "UA", "ip"))
                     .isInstanceOf(InvalidCredentialsException.class);
+
+            verifyNoInteractions(jwtService);
         }
+
     }
 
     @Nested
     @DisplayName("logout")
     class Logout {
-
-        private Claims claimsOf(String jti) {
-            return Jwts.claims()
-                    .id(jti)
-                    .issuer("workspace")
-                    .expiration(new Date(System.currentTimeMillis() + 60_000))
-                    .build();
-        }
 
         @Test
         @DisplayName("revokes refresh token when provided")
@@ -218,18 +263,27 @@ class AuthServiceTest {
         }
 
         @Test
-        @DisplayName("skips refresh revocation when null or blank")
+        @DisplayName("skips refresh revocation when null")
         void skipsRefreshWhenNull() {
             when(jwtService.parse("access")).thenReturn(claimsOf("jti-1"));
 
             authService.logout("access", null);
-            authService.logout("access", "  ");
 
             verify(refreshTokenService, never()).revoke(anyString());
         }
 
         @Test
-        @DisplayName("adds access jti to denylist")
+        @DisplayName("skips refresh revocation when blank")
+        void skipsRefreshWhenBlank() {
+            when(jwtService.parse("access")).thenReturn(claimsOf("jti-1"));
+
+            authService.logout("access", "   ");
+
+            verify(refreshTokenService, never()).revoke(anyString());
+        }
+
+        @Test
+        @DisplayName("adds access jti to denylist with issuer and expiration")
         void addsToDenylist() {
             when(jwtService.parse("access")).thenReturn(claimsOf("jti-42"));
 
@@ -238,12 +292,14 @@ class AuthServiceTest {
             ArgumentCaptor<RevokedAccessToken> captor =
                     ArgumentCaptor.forClass(RevokedAccessToken.class);
             verify(revokedAccessTokenRepository).save(captor.capture());
-            assertThat(captor.getValue().getJti()).isEqualTo("jti-42");
-            assertThat(captor.getValue().getIssuer()).isEqualTo("workspace");
+            RevokedAccessToken saved = captor.getValue();
+            assertThat(saved.getJti()).isEqualTo("jti-42");
+            assertThat(saved.getIssuer()).isEqualTo("workspace");
+            assertThat(saved.getExpiresAt()).isNotNull();
         }
 
         @Test
-        @DisplayName("ignores expired access token")
+        @DisplayName("ignores expired access token (does not touch denylist)")
         void ignoresExpiredAccessToken() {
             when(jwtService.parse("access"))
                     .thenThrow(new ExpiredJwtException(null, null, "expired"));
@@ -253,6 +309,7 @@ class AuthServiceTest {
             verify(revokedAccessTokenRepository, never()).save(any());
             verify(refreshTokenService).revoke("refresh");
         }
+
     }
 
     @Nested
@@ -262,17 +319,27 @@ class AuthServiceTest {
         @Test
         @DisplayName("revokes all refresh tokens and denylists access")
         void revokesEverything() {
-            User user = new User(1L, "alice", "hash", Role.USER);
-            when(userRepository.findByLogin("alice")).thenReturn(Optional.of(user));
-            when(jwtService.parse("access")).thenReturn(Jwts.claims()
-                    .id("jti-1").issuer("workspace")
-                    .expiration(new Date(System.currentTimeMillis() + 60_000))
-                    .build());
+            when(userRepository.findByLogin("alice")).thenReturn(Optional.of(user(1L)));
+            when(jwtService.parse("access")).thenReturn(claimsOf("jti-1"));
 
             authService.logoutAll("alice", "access");
 
             verify(refreshTokenService).revokeAllForUser(1L);
             verify(revokedAccessTokenRepository).save(any());
+        }
+
+        @Test
+        @DisplayName("denylists the actual access token jti")
+        void denylistsActualJti() {
+            when(userRepository.findByLogin("alice")).thenReturn(Optional.of(user(1L)));
+            when(jwtService.parse("access")).thenReturn(claimsOf("jti-77"));
+
+            authService.logoutAll("alice", "access");
+
+            ArgumentCaptor<RevokedAccessToken> captor =
+                    ArgumentCaptor.forClass(RevokedAccessToken.class);
+            verify(revokedAccessTokenRepository).save(captor.capture());
+            assertThat(captor.getValue().getJti()).isEqualTo("jti-77");
         }
 
         @Test
@@ -282,7 +349,10 @@ class AuthServiceTest {
 
             assertThatThrownBy(() -> authService.logoutAll("ghost", "access"))
                     .isInstanceOf(InvalidCredentialsException.class);
+
+            verifyNoInteractions(refreshTokenService, revokedAccessTokenRepository);
         }
+
     }
 
 }
