@@ -10,7 +10,9 @@ public record OperationResponseDto(
         Long accountId,
         OperationType type,
         BigDecimal amount,
-        String description
+        String description,
+        Long categoryId,
+        String categoryName
 
 ) {
 }

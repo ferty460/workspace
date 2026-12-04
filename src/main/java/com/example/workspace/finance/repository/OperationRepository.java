@@ -39,4 +39,8 @@ public interface OperationRepository extends JpaRepository<Operation, Long> {
 
     long countByAccountId(Long accountId);
 
+    @Modifying
+    @Query("UPDATE Operation o SET o.category = null WHERE o.category.id = :categoryId")
+    void detachCategory(@Param("categoryId") Long categoryId);
+
 }

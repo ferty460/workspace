@@ -51,7 +51,7 @@ public class AccountService {
         return accountMapper.toDto(saved);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AccountDetailsDto get(Long accountId, Long userId) {
         Account account = loadOwnedForUpdate(accountId, userId);
         long count = operationRepository.countByAccountId(accountId);

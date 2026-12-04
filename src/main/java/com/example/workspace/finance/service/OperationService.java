@@ -2,12 +2,16 @@ package com.example.workspace.finance.service;
 
 import com.example.workspace.core.exception.NotFoundException;
 import com.example.workspace.core.model.dto.PageResponse;
+import com.example.workspace.finance.exception.CategoryTypeMismatchException;
 import com.example.workspace.finance.mapper.OperationMapper;
 import com.example.workspace.finance.model.Account;
 import com.example.workspace.finance.model.Operation;
+import com.example.workspace.finance.model.OperationCategory;
+import com.example.workspace.finance.model.OperationType;
 import com.example.workspace.finance.model.dto.OperationRequestDto;
 import com.example.workspace.finance.model.dto.OperationResponseDto;
 import com.example.workspace.finance.repository.AccountRepository;
+import com.example.workspace.finance.repository.OperationCategoryRepository;
 import com.example.workspace.finance.repository.OperationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +29,7 @@ import java.math.BigDecimal;
 public class OperationService {
 
     private final OperationRepository operationRepository;
+    private final OperationCategoryRepository categoryRepository;
     private final AccountRepository accountRepository;
     private final OperationMapper operationMapper;
 
@@ -55,6 +60,7 @@ public class OperationService {
 
         Operation op = operationMapper.toEntity(dto);
         op.setAccount(account);
+        op.setCategory(resolveCategory(dto.categoryId(), userId, dto.type()));
 
         Operation saved = operationRepository.save(op);
         applyDelta(account, saved.signedAmount());
@@ -73,6 +79,8 @@ public class OperationService {
         Long oldAccountId = op.getAccount().getId();
         boolean moving = dto.accountId() != null && !dto.accountId().equals(oldAccountId);
 
+        OperationCategory newCategory = resolveCategoryForUpdate(dto, op, userId);
+
         if (moving) {
             Long first = Math.min(oldAccountId, dto.accountId());
             Long second = Math.max(oldAccountId, dto.accountId());
@@ -84,6 +92,7 @@ public class OperationService {
 
             operationMapper.updateEntityFromDto(dto, op);
             op.setAccount(targetAccount);
+            op.setCategory(newCategory);
 
             BigDecimal newSigned = op.signedAmount();
             applyDelta(oldAccount, oldSigned.negate());
@@ -95,6 +104,7 @@ public class OperationService {
 
         Account account = loadOwnedAccountForUpdate(oldAccountId, userId);
         operationMapper.updateEntityFromDto(dto, op);
+        op.setCategory(newCategory);
 
         BigDecimal newSigned = op.signedAmount();
         applyDelta(account, newSigned.subtract(oldSigned));
@@ -113,6 +123,28 @@ public class OperationService {
         operationRepository.delete(op);
 
         log.info("Operation deleted: id={}, accountId={}", operationId, account.getId());
+    }
+
+    private OperationCategory resolveCategory(Long categoryId, Long userId, OperationType type) {
+        if (categoryId == null) return null;
+        OperationCategory category = categoryRepository.findByIdAndOwnerId(categoryId, userId)
+                .orElseThrow(() -> new NotFoundException("Category not found"));
+        if (category.getType() != type) {
+            throw new CategoryTypeMismatchException(type);
+        }
+
+        return category;
+    }
+
+    private OperationCategory resolveCategoryForUpdate(OperationRequestDto dto, Operation op, Long userId) {
+        if (dto.categoryId() != null) {
+            return resolveCategory(dto.categoryId(), userId, dto.type());
+        }
+        if (op.getCategory() != null && op.getType() != dto.type()) {
+            return null;
+        }
+
+        return op.getCategory();
     }
 
     private void applyDelta(Account account, BigDecimal delta) {

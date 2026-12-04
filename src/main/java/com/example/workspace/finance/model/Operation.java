@@ -31,6 +31,10 @@ public class Operation extends AuditableEntity {
     @Column(nullable = false, length = 16)
     private OperationType type;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private OperationCategory category;
+
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 

@@ -21,6 +21,8 @@ public record OperationRequestDto(
         @Size(max = 4096)
         String description,
 
+        Long categoryId,
+
         Long accountId
 
 ) {}

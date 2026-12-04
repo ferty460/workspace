@@ -11,16 +11,20 @@ import org.mapstruct.MappingTarget;
 public interface OperationMapper {
 
     @Mapping(source = "account.id", target = "accountId")
+    @Mapping(source = "category.id", target = "categoryId")
+    @Mapping(source = "category.name", target = "categoryName")
     OperationResponseDto toDto(Operation operation);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "account", ignore = true)
+    @Mapping(target = "category", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     Operation toEntity(OperationRequestDto dto);
 
     @Mapping(target = "account", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)   // ← добавить
+    @Mapping(target = "category", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     void updateEntityFromDto(OperationRequestDto dto, @MappingTarget Operation operation);
 
