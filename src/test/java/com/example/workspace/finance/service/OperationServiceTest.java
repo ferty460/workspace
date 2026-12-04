@@ -2,13 +2,16 @@ package com.example.workspace.finance.service;
 
 import com.example.workspace.core.exception.NotFoundException;
 import com.example.workspace.core.model.dto.PageResponse;
+import com.example.workspace.finance.exception.CategoryTypeMismatchException;
 import com.example.workspace.finance.mapper.OperationMapper;
 import com.example.workspace.finance.model.Account;
 import com.example.workspace.finance.model.Operation;
+import com.example.workspace.finance.model.OperationCategory;
 import com.example.workspace.finance.model.OperationType;
 import com.example.workspace.finance.model.dto.OperationRequestDto;
 import com.example.workspace.finance.model.dto.OperationResponseDto;
 import com.example.workspace.finance.repository.AccountRepository;
+import com.example.workspace.finance.repository.OperationCategoryRepository;
 import com.example.workspace.finance.repository.OperationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -27,7 +30,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,6 +39,7 @@ import static org.mockito.Mockito.*;
 class OperationServiceTest {
 
     @Mock OperationRepository operationRepository;
+    @Mock OperationCategoryRepository categoryRepository;
     @Mock AccountRepository accountRepository;
     @Mock OperationMapper operationMapper;
 
@@ -47,17 +52,35 @@ class OperationServiceTest {
         return a;
     }
 
+    private OperationCategory category(Long id, OperationType type) {
+        OperationCategory c = new OperationCategory();
+        c.setId(id);
+        c.setName("cat-" + id);
+        c.setType(type);
+        return c;
+    }
+
     private Operation operation(Long id, Account acc, OperationType type, String amount) {
         Operation o = new Operation();
         o.setId(id);
         o.setAccount(acc);
         o.setType(type);
         o.setAmount(new BigDecimal(amount));
+
         return o;
     }
 
     private OperationResponseDto dto(Long id, Long accountId, OperationType type, String amount) {
-        return new OperationResponseDto(id, accountId, type, new BigDecimal(amount), null);
+        return new OperationResponseDto(id, accountId, type, new BigDecimal(amount),
+                null, null, null);
+    }
+
+    private OperationResponseDto dtoWithCategory(
+            Long id, Long accountId, OperationType type, String amount,
+            Long categoryId, String categoryName
+    ) {
+        return new OperationResponseDto(id, accountId, type, new BigDecimal(amount),
+                null, categoryId, categoryName);
     }
 
     @Nested
@@ -65,11 +88,12 @@ class OperationServiceTest {
     class Create {
 
         @Test
-        @DisplayName("INCOME increases balance")
+        @DisplayName("INCOME without category increases balance")
         void incomeIncreasesBalance() {
             Account acc = account(1L, "100.00");
             OperationRequestDto req = new OperationRequestDto(
-                    OperationType.INCOME, new BigDecimal("50.00"), null, null);
+                    OperationType.INCOME, new BigDecimal("50.00"), null, null, null
+            );
             Operation mapped = operation(null, null, OperationType.INCOME, "50.00");
 
             when(accountRepository.findByIdAndOwnerIdForUpdate(1L, 7L)).thenReturn(Optional.of(acc));
@@ -85,14 +109,17 @@ class OperationServiceTest {
             operationService.create(1L, req, 7L);
 
             assertThat(acc.getMoney()).isEqualByComparingTo("150.00");
+            assertThat(mapped.getCategory()).isNull();
+            verifyNoInteractions(categoryRepository);
         }
 
         @Test
-        @DisplayName("EXPENSE decreases balance")
+        @DisplayName("EXPENSE without category decreases balance")
         void expenseDecreasesBalance() {
             Account acc = account(1L, "100.00");
             OperationRequestDto req = new OperationRequestDto(
-                    OperationType.EXPENSE, new BigDecimal("30.00"), null, null);
+                    OperationType.EXPENSE, new BigDecimal("30.00"), null, null, null
+            );
             Operation mapped = operation(null, null, OperationType.EXPENSE, "30.00");
 
             when(accountRepository.findByIdAndOwnerIdForUpdate(1L, 7L)).thenReturn(Optional.of(acc));
@@ -110,10 +137,71 @@ class OperationServiceTest {
         }
 
         @Test
+        @DisplayName("resolves and assigns category when categoryId is provided")
+        void attachesCategory() {
+            Account acc = account(1L, "100.00");
+            OperationCategory cat = category(3L, OperationType.EXPENSE);
+            OperationRequestDto req = new OperationRequestDto(
+                    OperationType.EXPENSE, new BigDecimal("20.00"), "lunch", 3L, null
+            );
+            Operation mapped = operation(null, null, OperationType.EXPENSE, "20.00");
+
+            when(accountRepository.findByIdAndOwnerIdForUpdate(1L, 7L)).thenReturn(Optional.of(acc));
+            when(categoryRepository.findByIdAndOwnerId(3L, 7L)).thenReturn(Optional.of(cat));
+            when(operationMapper.toEntity(req)).thenReturn(mapped);
+            when(operationRepository.save(mapped)).thenAnswer(_ -> {
+                mapped.setId(12L);
+                mapped.setAccount(acc);
+                return mapped;
+            });
+            when(operationMapper.toDto(mapped)).thenReturn(dtoWithCategory(
+                    12L, 1L, OperationType.EXPENSE, "20.00", 3L, "cat-3"
+            ));
+
+            operationService.create(1L, req, 7L);
+
+            assertThat(mapped.getCategory()).isSameAs(cat);
+        }
+
+        @Test
+        @DisplayName("throws NotFound when category does not belong to user")
+        void throwsWhenCategoryMissing() {
+            Account acc = account(1L, "100.00");
+            OperationRequestDto req = new OperationRequestDto(
+                    OperationType.EXPENSE, new BigDecimal("20.00"), null, 99L, null
+            );
+
+            when(accountRepository.findByIdAndOwnerIdForUpdate(1L, 7L)).thenReturn(Optional.of(acc));
+            when(categoryRepository.findByIdAndOwnerId(99L, 7L)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> operationService.create(1L, req, 7L))
+                    .isInstanceOf(NotFoundException.class);
+            verify(operationRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("throws CategoryTypeMismatch when category type differs")
+        void throwsWhenCategoryTypeMismatch() {
+            Account acc = account(1L, "100.00");
+            OperationCategory incomeCat = category(3L, OperationType.INCOME);
+            OperationRequestDto req = new OperationRequestDto(
+                    OperationType.EXPENSE, new BigDecimal("20.00"), null, 3L, null
+            );
+
+            when(accountRepository.findByIdAndOwnerIdForUpdate(1L, 7L)).thenReturn(Optional.of(acc));
+            when(categoryRepository.findByIdAndOwnerId(3L, 7L)).thenReturn(Optional.of(incomeCat));
+
+            assertThatThrownBy(() -> operationService.create(1L, req, 7L))
+                    .isInstanceOf(CategoryTypeMismatchException.class);
+            verify(operationRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("throws NotFound when account not owned")
         void throwsWhenAccountMissing() {
             OperationRequestDto req = new OperationRequestDto(
-                    OperationType.INCOME, new BigDecimal("10.00"), null, null);
+                    OperationType.INCOME, new BigDecimal("10.00"), null, null, null
+            );
             when(accountRepository.findByIdAndOwnerIdForUpdate(1L, 7L)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> operationService.create(1L, req, 7L))
@@ -134,7 +222,8 @@ class OperationServiceTest {
             Account acc = account(1L, "100.00");
             Operation op = operation(5L, acc, OperationType.INCOME, "40.00");
             OperationRequestDto req = new OperationRequestDto(
-                    OperationType.EXPENSE, new BigDecimal("10.00"), null, null);
+                    OperationType.EXPENSE, new BigDecimal("10.00"), null, null, null
+            );
 
             when(operationRepository.findByIdAndAccountOwnerId(5L, 7L))
                     .thenReturn(Optional.of(op));
@@ -159,7 +248,8 @@ class OperationServiceTest {
             Account a2 = account(2L, "200.00");
             Operation op = operation(5L, a1, OperationType.INCOME, "40.00");
             OperationRequestDto req = new OperationRequestDto(
-                    OperationType.INCOME, new BigDecimal("40.00"), null, 2L);
+                    OperationType.INCOME, new BigDecimal("40.00"), null, null, 2L
+            );
 
             when(operationRepository.findByIdAndAccountOwnerId(5L, 7L))
                     .thenReturn(Optional.of(op));
@@ -184,10 +274,80 @@ class OperationServiceTest {
         }
 
         @Test
+        @DisplayName("attaches new category when categoryId provided")
+        void attachesCategory() {
+            Account acc = account(1L, "100.00");
+            Operation op = operation(5L, acc, OperationType.EXPENSE, "10.00");
+            OperationCategory cat = category(3L, OperationType.EXPENSE);
+            OperationRequestDto req = new OperationRequestDto(
+                    OperationType.EXPENSE, new BigDecimal("10.00"), null, 3L, null
+            );
+
+            when(operationRepository.findByIdAndAccountOwnerId(5L, 7L)).thenReturn(Optional.of(op));
+            when(categoryRepository.findByIdAndOwnerId(3L, 7L)).thenReturn(Optional.of(cat));
+            when(accountRepository.findByIdAndOwnerIdForUpdate(1L, 7L)).thenReturn(Optional.of(acc));
+            doAnswer(_ -> {
+                op.setType(req.type());
+                op.setAmount(req.amount());
+                return null;
+            }).when(operationMapper).updateEntityFromDto(req, op);
+            when(operationMapper.toDto(op)).thenReturn(dtoWithCategory(
+                    5L, 1L, OperationType.EXPENSE, "10.00", 3L, "cat-3"
+            ));
+
+            operationService.update(5L, req, 7L);
+
+            assertThat(op.getCategory()).isSameAs(cat);
+        }
+
+        @Test
+        @DisplayName("drops category when type changes and no categoryId provided")
+        void dropsCategoryOnTypeChange() {
+            Account acc = account(1L, "100.00");
+            OperationCategory oldCat = category(3L, OperationType.INCOME);
+            Operation op = operation(5L, acc, OperationType.INCOME, "40.00");
+            op.setCategory(oldCat);
+            OperationRequestDto req = new OperationRequestDto(
+                    OperationType.EXPENSE, new BigDecimal("10.00"), null, null, null
+            );
+
+            when(operationRepository.findByIdAndAccountOwnerId(5L, 7L)).thenReturn(Optional.of(op));
+            when(accountRepository.findByIdAndOwnerIdForUpdate(1L, 7L)).thenReturn(Optional.of(acc));
+            doAnswer(_ -> {
+                op.setType(req.type());
+                op.setAmount(req.amount());
+                return null;
+            }).when(operationMapper).updateEntityFromDto(req, op);
+            when(operationMapper.toDto(op)).thenReturn(dto(5L, 1L, OperationType.EXPENSE, "10.00"));
+
+            operationService.update(5L, req, 7L);
+
+            assertThat(op.getCategory()).isNull();
+        }
+
+        @Test
+        @DisplayName("throws CategoryTypeMismatch when category type differs")
+        void throwsWhenCategoryTypeMismatch() {
+            Account acc = account(1L, "100.00");
+            Operation op = operation(5L, acc, OperationType.EXPENSE, "10.00");
+            OperationCategory incomeCat = category(3L, OperationType.INCOME);
+            OperationRequestDto req = new OperationRequestDto(
+                    OperationType.EXPENSE, new BigDecimal("10.00"), null, 3L, null
+            );
+
+            when(operationRepository.findByIdAndAccountOwnerId(5L, 7L)).thenReturn(Optional.of(op));
+            when(categoryRepository.findByIdAndOwnerId(3L, 7L)).thenReturn(Optional.of(incomeCat));
+
+            assertThatThrownBy(() -> operationService.update(5L, req, 7L))
+                    .isInstanceOf(CategoryTypeMismatchException.class);
+        }
+
+        @Test
         @DisplayName("throws NotFound when operation missing")
         void throwsWhenOperationMissing() {
             OperationRequestDto req = new OperationRequestDto(
-                    OperationType.INCOME, new BigDecimal("10.00"), null, null);
+                    OperationType.INCOME, new BigDecimal("10.00"), null, null, null
+            );
             when(operationRepository.findByIdAndAccountOwnerId(5L, 7L))
                     .thenReturn(Optional.empty());
 
@@ -241,6 +401,25 @@ class OperationServiceTest {
             when(operationMapper.toDto(op)).thenReturn(dto(5L, 1L, OperationType.INCOME, "10.00"));
 
             assertThat(operationService.getById(5L, 7L).id()).isEqualTo(5L);
+        }
+
+        @Test
+        @DisplayName("getById returns category info when present")
+        void getByIdReturnsCategory() {
+            Account acc = account(1L, "0.00");
+            OperationCategory cat = category(3L, OperationType.INCOME);
+            Operation op = operation(5L, acc, OperationType.INCOME, "10.00");
+            op.setCategory(cat);
+
+            when(operationRepository.findByIdAndAccountOwnerId(5L, 7L)).thenReturn(Optional.of(op));
+            when(operationMapper.toDto(op)).thenReturn(dtoWithCategory(
+                    5L, 1L, OperationType.INCOME, "10.00", 3L, "cat-3"
+            ));
+
+            OperationResponseDto result = operationService.getById(5L, 7L);
+
+            assertThat(result.categoryId()).isEqualTo(3L);
+            assertThat(result.categoryName()).isEqualTo("cat-3");
         }
 
         @Test
