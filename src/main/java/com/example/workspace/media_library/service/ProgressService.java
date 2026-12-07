@@ -1,0 +1,121 @@
+package com.example.workspace.media_library.service;
+
+import com.example.workspace.core.exception.NotFoundException;
+import com.example.workspace.media_library.exception.InvalidProgressTypeException;
+import com.example.workspace.media_library.mapper.ProgressMapper;
+import com.example.workspace.media_library.model.media.MediaStatus;
+import com.example.workspace.media_library.model.media.MediaType;
+import com.example.workspace.media_library.model.media.UserMedia;
+import com.example.workspace.media_library.model.progress.BookProgress;
+import com.example.workspace.media_library.model.progress.WatchProgress;
+import com.example.workspace.media_library.model.progress.dto.BookProgressRequestDto;
+import com.example.workspace.media_library.model.progress.dto.ProgressResponseDto;
+import com.example.workspace.media_library.model.progress.dto.WatchProgressRequestDto;
+import com.example.workspace.media_library.repository.MediaProgressRepository;
+import com.example.workspace.media_library.repository.UserMediaRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ProgressService {
+
+    private final UserMediaRepository userMediaRepository;
+    private final MediaProgressRepository progressRepository;
+    private final ProgressMapper progressMapper;
+
+    @Transactional
+    public ProgressResponseDto updateBookProgress(Long userMediaId, BookProgressRequestDto dto, Long userId) {
+        UserMedia userMedia = loadOwned(userMediaId, userId);
+        validateMediaType(userMedia, MediaType.BOOK);
+
+        BookProgress progress = getOrCreateBookProgress(userMedia);
+        progress.setCurrentPage(dto.currentPage());
+        progress.setTotalPages(dto.totalPages());
+
+        if (progress.getStartedAt() == null) {
+            progress.setStartedAt(java.time.LocalDate.now());
+        }
+
+        if (progress.calculatePercent() >= 1.0) {
+            progress.setFinishedAt(java.time.LocalDate.now());
+            userMedia.setStatus(MediaStatus.COMPLETED);
+        }
+
+        BookProgress saved = progressRepository.save(progress);
+        log.info("Book progress updated: userMediaId={}, page={}/{}",
+                userMediaId, dto.currentPage(), dto.totalPages());
+
+        return progressMapper.toDto(saved);
+    }
+
+    @Transactional
+    public ProgressResponseDto updateWatchProgress(Long userMediaId, WatchProgressRequestDto dto, Long userId) {
+        UserMedia userMedia = loadOwned(userMediaId, userId);
+        validateMediaType(userMedia, MediaType.SERIES, MediaType.CARTOON, MediaType.ANIME);
+
+        WatchProgress progress = getOrCreateWatchProgress(userMedia);
+        progress.setCurrentSeason(dto.currentSeason());
+        progress.setCurrentEpisode(dto.currentEpisode());
+        progress.setTotalSeasons(dto.totalSeasons());
+        progress.setTotalEpisodes(dto.totalEpisodes());
+
+        if (progress.getStartedAt() == null) {
+            progress.setStartedAt(java.time.LocalDate.now());
+        }
+
+        if (progress.calculatePercent() >= 1.0) {
+            progress.setFinishedAt(java.time.LocalDate.now());
+            userMedia.setStatus(MediaStatus.COMPLETED);
+        }
+
+        WatchProgress saved = progressRepository.save(progress);
+        log.info("Watch progress updated: userMediaId={}, S{}E{}/{}",
+                userMediaId, dto.currentSeason(), dto.currentEpisode(), dto.totalEpisodes());
+
+        return progressMapper.toDto(saved);
+    }
+
+    private BookProgress getOrCreateBookProgress(UserMedia userMedia) {
+        return userMedia.getProgressList().stream()
+                .filter(p -> p instanceof BookProgress)
+                .map(p -> (BookProgress) p)
+                .findFirst()
+                .orElseGet(() -> {
+                    BookProgress newProgress = new BookProgress();
+                    newProgress.setUserMedia(userMedia);
+                    userMedia.getProgressList().add(newProgress);
+                    return newProgress;
+                });
+    }
+
+    private WatchProgress getOrCreateWatchProgress(UserMedia userMedia) {
+        return userMedia.getProgressList().stream()
+                .filter(p -> p instanceof WatchProgress)
+                .map(p -> (WatchProgress) p)
+                .findFirst()
+                .orElseGet(() -> {
+                    WatchProgress newProgress = new WatchProgress();
+                    newProgress.setUserMedia(userMedia);
+                    userMedia.getProgressList().add(newProgress);
+                    return newProgress;
+                });
+    }
+
+    private void validateMediaType(UserMedia userMedia, MediaType... allowedTypes) {
+        MediaType actualType = userMedia.getMedia().getType();
+        for (MediaType allowed : allowedTypes) {
+            if (actualType == allowed) return;
+        }
+        throw new InvalidProgressTypeException(actualType);
+    }
+
+    private UserMedia loadOwned(Long id, Long userId) {
+        return userMediaRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new NotFoundException("UserMedia not found"));
+    }
+
+}
