@@ -1,0 +1,29 @@
+package com.example.workspace.media_library.model.media.dto.request;
+
+import com.example.workspace.media_library.model.media.MediaType;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record BookRequestDto(
+
+        @NotBlank
+        @Size(max = 255)
+        String title,
+
+        @Size(max = 4096)
+        String description,
+
+        String author,
+
+        String isbn,
+
+        Integer pageCount
+
+) implements MediaRequestDto {
+
+        @Override
+        public MediaType type() {
+                return MediaType.BOOK;
+        }
+
+}
