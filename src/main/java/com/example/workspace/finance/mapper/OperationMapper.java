@@ -22,6 +22,7 @@ public interface OperationMapper {
     @Mapping(target = "updatedAt", ignore = true)
     Operation toEntity(OperationRequestDto dto);
 
+    @Mapping(target = "id", ignore = true)
     @Mapping(target = "account", ignore = true)
     @Mapping(target = "category", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
