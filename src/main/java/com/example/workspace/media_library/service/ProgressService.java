@@ -3,11 +3,9 @@ package com.example.workspace.media_library.service;
 import com.example.workspace.core.exception.NotFoundException;
 import com.example.workspace.media_library.calculator.ProgressCalculatorRegistry;
 import com.example.workspace.media_library.exception.InvalidProgressTypeException;
+import com.example.workspace.media_library.exception.InvalidProgressValueException;
 import com.example.workspace.media_library.mapper.ProgressMapper;
-import com.example.workspace.media_library.model.media.Book;
-import com.example.workspace.media_library.model.media.MediaStatus;
-import com.example.workspace.media_library.model.media.MediaType;
-import com.example.workspace.media_library.model.media.UserMedia;
+import com.example.workspace.media_library.model.media.*;
 import com.example.workspace.media_library.model.progress.BookProgress;
 import com.example.workspace.media_library.model.progress.WatchProgress;
 import com.example.workspace.media_library.model.progress.dto.BookProgressRequestDto;
@@ -48,8 +46,11 @@ public class ProgressService {
         UserMedia userMedia = loadOwned(userMediaId, userId);
         validateMediaType(userMedia, MediaType.BOOK);
 
+        Book book = (Book) userMedia.getMedia();
+        validateBookProgressBounds(dto.currentPage(), book.getPageCount());
+
         BookProgress progress = getOrCreateBookProgress(userMedia);
-        progressMapper.updateBookProgressFromDto(dto, progress);
+        progress.setCurrentPage(dto.currentPage());
 
         if (progress.getStartedAt() == null) {
             progress.setStartedAt(LocalDate.now());
@@ -58,11 +59,16 @@ public class ProgressService {
         if (calculatorRegistry.calculatePercent(progress) >= 1.0) {
             progress.setFinishedAt(LocalDate.now());
             userMedia.setStatus(MediaStatus.COMPLETED);
+        } else {
+            if (userMedia.getStatus() == MediaStatus.COMPLETED) {
+                progress.setFinishedAt(null);
+                userMedia.setStatus(MediaStatus.IN_PROGRESS);
+            }
         }
 
         BookProgress saved = progressRepository.save(progress);
         log.info("Book progress updated: userMediaId={}, page={}/{}",
-                userMediaId, dto.currentPage(), ((Book) userMedia.getMedia()).getPageCount());
+                userMediaId, dto.currentPage(), book.getPageCount());
 
         return progressMapper.toDto(saved);
     }
@@ -72,8 +78,12 @@ public class ProgressService {
         UserMedia userMedia = loadOwned(userMediaId, userId);
         validateMediaType(userMedia, MediaType.SERIES, MediaType.CARTOON, MediaType.ANIME);
 
+        Media media = userMedia.getMedia();
+        validateWatchProgressBounds(dto.currentSeason(), dto.currentEpisode(), media);
+
         WatchProgress progress = getOrCreateWatchProgress(userMedia);
-        progressMapper.updateWatchProgressFromDto(dto, progress);
+        progress.setCurrentSeason(dto.currentSeason());
+        progress.setCurrentEpisode(dto.currentEpisode());
 
         if (progress.getStartedAt() == null) {
             progress.setStartedAt(LocalDate.now());
@@ -82,6 +92,11 @@ public class ProgressService {
         if (calculatorRegistry.calculatePercent(progress) >= 1.0) {
             progress.setFinishedAt(LocalDate.now());
             userMedia.setStatus(MediaStatus.COMPLETED);
+        } else {
+            if (userMedia.getStatus() == MediaStatus.COMPLETED) {
+                progress.setFinishedAt(null);
+                userMedia.setStatus(MediaStatus.IN_PROGRESS);
+            }
         }
 
         WatchProgress saved = progressRepository.save(progress);
@@ -123,6 +138,51 @@ public class ProgressService {
             if (actualType == allowed) return;
         }
         throw new InvalidProgressTypeException(actualType);
+    }
+
+    private void validateBookProgressBounds(Integer currentPage, Integer totalPages) {
+        if (currentPage == null || currentPage < 0) {
+            throw new InvalidProgressValueException("Current page must be >= 0");
+        }
+        if (totalPages != null && currentPage > totalPages) {
+            throw new InvalidProgressValueException(
+                    "Current page (" + currentPage + ") cannot exceed total pages (" + totalPages + ")"
+            );
+        }
+    }
+
+    private void validateWatchProgressBounds(Integer currentSeason, Integer currentEpisode, Media media) {
+        if (currentSeason == null || currentSeason < 1) {
+            throw new InvalidProgressValueException("Current season must be >= 1");
+        }
+        if (currentEpisode == null || currentEpisode < 1) {
+            throw new InvalidProgressValueException("Current episode must be >= 1");
+        }
+
+        Integer totalSeasons = null;
+        Integer totalEpisodes = null;
+
+        if (media instanceof Series series) {
+            totalSeasons = series.getSeasonCount();
+            totalEpisodes = series.getEpisodeCount();
+        } else if (media instanceof Cartoon cartoon) {
+            totalSeasons = cartoon.getSeasonCount();
+            totalEpisodes = cartoon.getEpisodeCount();
+        } else if (media instanceof Anime anime) {
+            totalSeasons = anime.getSeasonCount();
+            totalEpisodes = anime.getEpisodeCount();
+        }
+
+        if (totalSeasons != null && currentSeason > totalSeasons) {
+            throw new InvalidProgressValueException(
+                    "Current season (" + currentSeason + ") cannot exceed total seasons (" + totalSeasons + ")"
+            );
+        }
+        if (totalEpisodes != null && currentEpisode > totalEpisodes) {
+            throw new InvalidProgressValueException(
+                    "Current episode (" + currentEpisode + ") cannot exceed episodes per season (" + totalEpisodes + ")"
+            );
+        }
     }
 
     private UserMedia loadOwned(Long id, Long userId) {
