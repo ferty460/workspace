@@ -11,7 +11,7 @@ import lombok.Setter;
 @Entity
 @DiscriminatorValue("SERIES")
 @Table(name = "series")
-public class Series extends Media {
+public class Series extends Media implements WatchableMedia {
 
     private Integer seasonCount;
     private Integer episodeCount;

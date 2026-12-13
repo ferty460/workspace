@@ -18,6 +18,12 @@ public class WatchProgress extends MediaProgress {
     @Min(1)
     private Integer currentEpisode;
 
+    @Min(1)
+    private Integer totalSeasons;
+
+    @Min(1)
+    private Integer totalEpisodes;
+
     @Override
     public ProgressType getType() {
         return ProgressType.WATCH;

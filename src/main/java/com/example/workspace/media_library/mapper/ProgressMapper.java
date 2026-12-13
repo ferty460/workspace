@@ -4,10 +4,11 @@ import com.example.workspace.media_library.calculator.ProgressCalculatorRegistry
 import com.example.workspace.media_library.model.progress.BookProgress;
 import com.example.workspace.media_library.model.progress.MediaProgress;
 import com.example.workspace.media_library.model.progress.WatchProgress;
-import com.example.workspace.media_library.model.progress.dto.*;
+import com.example.workspace.media_library.model.progress.dto.BookProgressDto;
+import com.example.workspace.media_library.model.progress.dto.ProgressResponseDto;
+import com.example.workspace.media_library.model.progress.dto.WatchProgressDto;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
 
 import java.util.List;
 
@@ -37,8 +38,5 @@ public interface ProgressMapper {
 
     @Mapping(source = "progress", target = "percent")
     WatchProgressDto toDto(WatchProgress progress);
-
-    void updateBookProgressFromDto(BookProgressRequestDto dto, @MappingTarget BookProgress progress);
-    void updateWatchProgressFromDto(WatchProgressRequestDto dto, @MappingTarget WatchProgress progress);
 
 }
