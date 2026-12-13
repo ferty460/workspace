@@ -18,6 +18,14 @@ public class ProgressController {
 
     private final ProgressService progressService;
 
+    @GetMapping
+    public ResponseEntity<ProgressResponseDto> getProgress(
+            @PathVariable Long userMediaId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return ResponseEntity.ok(progressService.getProgress(userMediaId, principal.user().getId()));
+    }
+
     @PatchMapping("/book")
     public ResponseEntity<ProgressResponseDto> updateBookProgress(
             @PathVariable Long userMediaId,

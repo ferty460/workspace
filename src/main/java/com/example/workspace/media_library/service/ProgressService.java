@@ -29,6 +29,17 @@ public class ProgressService {
     private final ProgressMapper progressMapper;
     private final ProgressCalculatorRegistry calculatorRegistry;
 
+    @Transactional(readOnly = true)
+    public ProgressResponseDto getProgress(Long userMediaId, Long userId) {
+        UserMedia userMedia = loadOwned(userMediaId, userId);
+
+        if (userMedia.getProgressList() == null || userMedia.getProgressList().isEmpty()) {
+            throw new NotFoundException("Progress not found for userMediaId=" + userMediaId);
+        }
+
+        return progressMapper.toDto(userMedia.getProgressList());
+    }
+
     @Transactional
     public ProgressResponseDto updateBookProgress(Long userMediaId, BookProgressRequestDto dto, Long userId) {
         UserMedia userMedia = loadOwned(userMediaId, userId);
