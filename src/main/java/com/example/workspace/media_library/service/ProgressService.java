@@ -4,6 +4,7 @@ import com.example.workspace.core.exception.NotFoundException;
 import com.example.workspace.media_library.calculator.ProgressCalculatorRegistry;
 import com.example.workspace.media_library.exception.InvalidProgressTypeException;
 import com.example.workspace.media_library.mapper.ProgressMapper;
+import com.example.workspace.media_library.model.media.Book;
 import com.example.workspace.media_library.model.media.MediaStatus;
 import com.example.workspace.media_library.model.media.MediaType;
 import com.example.workspace.media_library.model.media.UserMedia;
@@ -18,6 +19,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
 
 @Slf4j
 @Service
@@ -49,17 +52,17 @@ public class ProgressService {
         progressMapper.updateBookProgressFromDto(dto, progress);
 
         if (progress.getStartedAt() == null) {
-            progress.setStartedAt(java.time.LocalDate.now());
+            progress.setStartedAt(LocalDate.now());
         }
 
         if (calculatorRegistry.calculatePercent(progress) >= 1.0) {
-            progress.setFinishedAt(java.time.LocalDate.now());
+            progress.setFinishedAt(LocalDate.now());
             userMedia.setStatus(MediaStatus.COMPLETED);
         }
 
         BookProgress saved = progressRepository.save(progress);
         log.info("Book progress updated: userMediaId={}, page={}/{}",
-                userMediaId, dto.currentPage(), dto.totalPages());
+                userMediaId, dto.currentPage(), ((Book) userMedia.getMedia()).getPageCount());
 
         return progressMapper.toDto(saved);
     }
@@ -73,17 +76,17 @@ public class ProgressService {
         progressMapper.updateWatchProgressFromDto(dto, progress);
 
         if (progress.getStartedAt() == null) {
-            progress.setStartedAt(java.time.LocalDate.now());
+            progress.setStartedAt(LocalDate.now());
         }
 
         if (calculatorRegistry.calculatePercent(progress) >= 1.0) {
-            progress.setFinishedAt(java.time.LocalDate.now());
+            progress.setFinishedAt(LocalDate.now());
             userMedia.setStatus(MediaStatus.COMPLETED);
         }
 
         WatchProgress saved = progressRepository.save(progress);
-        log.info("Watch progress updated: userMediaId={}, S{}E{}/{}",
-                userMediaId, dto.currentSeason(), dto.currentEpisode(), dto.totalEpisodes());
+        log.info("Watch progress updated: userMediaId={}, S{}E{}",
+                userMediaId, dto.currentSeason(), dto.currentEpisode());
 
         return progressMapper.toDto(saved);
     }

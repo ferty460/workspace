@@ -8,11 +8,7 @@ public record BookProgressRequestDto(
 
         @NotNull
         @Min(0)
-        Integer currentPage,
-
-        @NotNull
-        @Min(1)
-        Integer totalPages
+        Integer currentPage
 
 ) {
 

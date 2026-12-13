@@ -12,15 +12,7 @@ public record WatchProgressRequestDto(
 
         @NotNull
         @Min(1)
-        Integer currentEpisode,
-
-        @NotNull
-        @Min(1)
-        Integer totalSeasons,
-
-        @NotNull
-        @Min(1)
-        Integer totalEpisodes
+        Integer currentEpisode
 
 ) {
 

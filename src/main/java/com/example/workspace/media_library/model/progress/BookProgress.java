@@ -15,10 +15,9 @@ public class BookProgress extends MediaProgress {
     @Min(0)
     private Integer currentPage;
 
-    @Min(1)
-    private Integer totalPages;
-
     @Override
-    public ProgressType getType() { return ProgressType.BOOK; }
+    public ProgressType getType() {
+        return ProgressType.BOOK;
+    }
 
 }
