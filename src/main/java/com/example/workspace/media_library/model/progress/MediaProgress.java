@@ -28,6 +28,5 @@ public abstract class MediaProgress extends AuditableEntity {
     private LocalDate finishedAt;
 
     public abstract ProgressType getType();
-    public abstract double calculatePercent();
 
 }

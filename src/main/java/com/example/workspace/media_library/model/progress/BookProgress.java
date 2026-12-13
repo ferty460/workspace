@@ -21,11 +21,4 @@ public class BookProgress extends MediaProgress {
     @Override
     public ProgressType getType() { return ProgressType.BOOK; }
 
-    @Override
-    public double calculatePercent() {
-        if (totalPages == null || totalPages == 0 || currentPage == null) return 0;
-
-        return Math.min(1.0, (double) currentPage / totalPages);
-    }
-
 }

@@ -27,13 +27,4 @@ public class WatchProgress extends MediaProgress {
     @Override
     public ProgressType getType() { return ProgressType.WATCH; }
 
-    @Override
-    public double calculatePercent() {
-        if (totalSeasons == null || totalEpisodes == null) return 0;
-        int watched = ((currentSeason - 1) * totalEpisodes) + currentEpisode;
-        int total = totalSeasons * totalEpisodes;
-
-        return Math.min(1.0, (double) watched / total);
-    }
-
 }

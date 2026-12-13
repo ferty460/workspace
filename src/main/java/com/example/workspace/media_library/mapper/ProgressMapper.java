@@ -1,15 +1,17 @@
 package com.example.workspace.media_library.mapper;
 
+import com.example.workspace.media_library.calculator.ProgressCalculatorRegistry;
 import com.example.workspace.media_library.model.progress.BookProgress;
 import com.example.workspace.media_library.model.progress.MediaProgress;
 import com.example.workspace.media_library.model.progress.WatchProgress;
 import com.example.workspace.media_library.model.progress.dto.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", uses = {ProgressCalculatorRegistry.class})
 public interface ProgressMapper {
 
     default ProgressResponseDto toDto(MediaProgress progress) {
@@ -30,28 +32,13 @@ public interface ProgressMapper {
         return toDto(progressList.getFirst());
     }
 
-    @Mapping(expression = "java(progress.calculatePercent())", target = "percent")
+    @Mapping(source = "progress", target = "percent")
     BookProgressDto toDto(BookProgress progress);
 
-    @Mapping(expression = "java(progress.calculatePercent())", target = "percent")
+    @Mapping(source = "progress", target = "percent")
     WatchProgressDto toDto(WatchProgress progress);
 
-    default BookProgress toBookProgress(BookProgressRequestDto dto) {
-        BookProgress progress = new BookProgress();
-        progress.setCurrentPage(dto.currentPage());
-        progress.setTotalPages(dto.totalPages());
-
-        return progress;
-    }
-
-    default WatchProgress toWatchProgress(WatchProgressRequestDto dto) {
-        WatchProgress progress = new WatchProgress();
-        progress.setCurrentSeason(dto.currentSeason());
-        progress.setCurrentEpisode(dto.currentEpisode());
-        progress.setTotalSeasons(dto.totalSeasons());
-        progress.setTotalEpisodes(dto.totalEpisodes());
-
-        return progress;
-    }
+    void updateBookProgressFromDto(BookProgressRequestDto dto, @MappingTarget BookProgress progress);
+    void updateWatchProgressFromDto(WatchProgressRequestDto dto, @MappingTarget WatchProgress progress);
 
 }
