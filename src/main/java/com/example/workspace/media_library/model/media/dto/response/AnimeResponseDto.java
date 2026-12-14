@@ -10,8 +10,8 @@ public record AnimeResponseDto(
         String title,
         String description,
         MediaType type,
-        Integer seasonCount,
-        Integer episodeCount,
+        Integer totalSeasons,
+        Integer totalEpisodes,
         Instant createdAt
 
 ) implements MediaResponseDto {}

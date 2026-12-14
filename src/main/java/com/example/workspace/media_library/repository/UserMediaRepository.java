@@ -14,21 +14,17 @@ public interface UserMediaRepository extends JpaRepository<UserMedia, Long> {
     @Query("""
         SELECT um FROM UserMedia um
         JOIN FETCH um.media m
-        LEFT JOIN FETCH um.progressList p
-        WHERE um.user.id = :userId
-    """)
-    Page<UserMedia> findAllByUserId(@Param("userId") Long userId, Pageable pageable);
-
-    @Query("""
-        SELECT um FROM UserMedia um
-        JOIN FETCH um.media m
-        LEFT JOIN FETCH um.progressList p
         WHERE um.id = :id AND um.user.id = :userId
     """)
     Optional<UserMedia> findByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 
-    boolean existsByUserIdAndMediaId(Long userId, Long mediaId);
+    @Query("""
+        SELECT um FROM UserMedia um
+        JOIN FETCH um.media m
+        WHERE um.user.id = :userId
+    """)
+    Page<UserMedia> findAllByUserId(@Param("userId") Long userId, Pageable pageable);
 
-    Optional<UserMedia> findByUserIdAndMediaId(Long userId, Long mediaId);
+    boolean existsByUserIdAndMediaId(Long userId, Long mediaId);
 
 }

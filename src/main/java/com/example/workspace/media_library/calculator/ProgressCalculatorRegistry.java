@@ -20,15 +20,15 @@ public class ProgressCalculatorRegistry {
 
     @SuppressWarnings("unchecked")
     public double calculatePercent(MediaProgress progress) {
-        ProgressCalculator<MediaProgress> calculator =
-                (ProgressCalculator<MediaProgress>) calculators.get(progress.getClass());
-
-        if (calculator == null) {
-            throw new IllegalArgumentException("Calculator not found for progress type: " +
-                    progress.getClass().getSimpleName());
+        for (Map.Entry<Class<? extends MediaProgress>, ProgressCalculator<?>> e : calculators.entrySet()) {
+            if (e.getKey().isInstance(progress)) {
+                return ((ProgressCalculator<MediaProgress>) e.getValue()).calculate(progress);
+            }
         }
 
-        return calculator.calculate(progress);
+        throw new IllegalArgumentException(
+                "Calculator not found for progress type: " + progress.getClass().getSimpleName()
+        );
     }
 
 }

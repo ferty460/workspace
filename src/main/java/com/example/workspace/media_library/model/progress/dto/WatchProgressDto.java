@@ -12,6 +12,7 @@ public record WatchProgressDto(
         Integer currentEpisode,
         Integer totalSeasons,
         Integer totalEpisodes,
+        Integer watchedEpisodes,
         double percent,
         LocalDate startedAt,
         LocalDate finishedAt

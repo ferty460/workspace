@@ -24,6 +24,9 @@ public class WatchProgress extends MediaProgress {
     @Min(1)
     private Integer totalEpisodes;
 
+    @Min(0)
+    private Integer watchedEpisodes;
+
     @Override
     public ProgressType getType() {
         return ProgressType.WATCH;

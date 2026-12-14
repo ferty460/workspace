@@ -75,22 +75,38 @@ public class ProgressService {
         WatchProgress progress = getOrCreateProgress(userMedia, WatchProgress.class, WatchProgress::new);
         progress.setCurrentSeason(dto.currentSeason());
         progress.setCurrentEpisode(dto.currentEpisode());
-        progress.setTotalEpisodes(media.getEpisodeCount());
-        progress.setTotalSeasons(media.getSeasonCount());
+
+        progress.setTotalSeasons(media.getTotalSeasons());
+        progress.setTotalEpisodes(media.getTotalEpisodes());
+        progress.setWatchedEpisodes(calculateWatchedEpisodes(media, dto.currentSeason(), dto.currentEpisode()));
 
         updateProgressStatus(progress, userMedia);
 
         WatchProgress saved = progressRepository.save(progress);
-        log.info("Watch progress updated: userMediaId={}, S{}E{}",
-                userMediaId, dto.currentSeason(), dto.currentEpisode());
+        log.info("Watch progress updated: userMediaId={}, S{}E{}, totalSeasons={}, totalEpisodes={}, watched={}",
+                userMediaId, dto.currentSeason(), dto.currentEpisode(),
+                progress.getTotalSeasons(), progress.getTotalEpisodes(), progress.getWatchedEpisodes());
 
         return progressMapper.toDto(saved);
     }
 
+    private int calculateWatchedEpisodes(WatchableMedia media, int currentSeason, int currentEpisode) {
+        int watched = 0;
+        for (Season season : media.getSeasons()) {
+            if (season.getSeasonNumber() < currentSeason) {
+                watched += season.getEpisodeCount();
+            } else if (season.getSeasonNumber() == currentSeason) {
+                watched += currentEpisode;
+                break;
+            }
+        }
+        return watched;
+    }
+
     private <T extends MediaProgress> T getOrCreateProgress(UserMedia userMedia, Class<T> progressClass, Supplier<T> creator) {
         return userMedia.getProgressList().stream()
-                .filter(p -> p.getClass().equals(progressClass))
-                .map(p -> (T) p)
+                .filter(progressClass::isInstance)
+                .map(progressClass::cast)
                 .findFirst()
                 .orElseGet(() -> {
                     T newProgress = creator.get();
@@ -133,17 +149,13 @@ public class ProgressService {
             throw new InvalidProgressValueException("Current episode must be >= 1");
         }
 
-        Integer totalSeasons = media.getSeasonCount();
-        Integer totalEpisodes = media.getEpisodeCount();
-
-        if (totalSeasons != null && currentSeason > totalSeasons) {
-            throw new InvalidProgressValueException(
-                    "Current season (" + currentSeason + ") cannot exceed total seasons (" + totalSeasons + ")"
-            );
+        int episodesInSeason = media.getEpisodesInSeason(currentSeason);
+        if (episodesInSeason == 0) {
+            throw new InvalidProgressValueException("Season " + currentSeason + " does not exist");
         }
-        if (totalEpisodes != null && currentEpisode > totalEpisodes) {
+        if (currentEpisode > episodesInSeason) {
             throw new InvalidProgressValueException(
-                    "Current episode (" + currentEpisode + ") cannot exceed episodes per season (" + totalEpisodes + ")"
+                    "Current episode (" + currentEpisode + ") cannot exceed episodes in season (" + episodesInSeason + ")"
             );
         }
     }

@@ -7,16 +7,18 @@ import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.MappingTarget;
 
+import java.util.List;
+
 @Mapper(componentModel = "spring")
 public interface MediaMapper {
 
     default MediaResponseDto toDto(Media media) {
-        if (media instanceof Book book) return toDto(book);
-        if (media instanceof Movie movie) return toDto(movie);
-        if (media instanceof Series series) return toDto(series);
-        if (media instanceof Cartoon cartoon) return toDto(cartoon);
-        if (media instanceof Anime anime) return toDto(anime);
-        if (media instanceof Game game) return toDto(game);
+        if (media instanceof Book b) return toDto(b);
+        if (media instanceof Movie m) return toDto(m);
+        if (media instanceof Series s) return toDto(s);
+        if (media instanceof Cartoon c) return toDto(c);
+        if (media instanceof Anime a) return toDto(a);
+        if (media instanceof Game g) return toDto(g);
         throw new IllegalArgumentException("Unknown media type: " + media.getClass());
     }
 
@@ -44,6 +46,32 @@ public interface MediaMapper {
     Cartoon toCartoon(CartoonRequestDto dto);
     Anime toAnime(AnimeRequestDto dto);
     Game toGame(GameRequestDto dto);
+
+    @AfterMapping
+    default void mapSeasonsToWatchable(@MappingTarget Media media, MediaRequestDto dto) {
+        if (!(media instanceof WatchableMedia watchable)) return;
+
+        List<SeasonRequestDto> seasonDtos = switch (dto) {
+            case SeriesRequestDto s -> s.seasons();
+            case AnimeRequestDto a -> a.seasons();
+            case CartoonRequestDto c -> c.seasons();
+            default -> null;
+        };
+        if (seasonDtos == null) return;
+
+        List<Season> seasons = seasonDtos.stream()
+                .map(s -> {
+                    Season season = new Season();
+                    season.setSeasonNumber(s.seasonNumber());
+                    season.setEpisodeCount(s.episodeCount());
+                    season.setMedia(media);
+                    return season;
+                })
+                .toList();
+
+        watchable.getSeasons().clear();
+        watchable.getSeasons().addAll(seasons);
+    }
 
     @AfterMapping
     default void setTypeFromDiscriminator(@MappingTarget Media media) {

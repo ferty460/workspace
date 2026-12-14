@@ -9,34 +9,31 @@ import com.example.workspace.media_library.model.progress.dto.ProgressResponseDt
 import com.example.workspace.media_library.model.progress.dto.WatchProgressDto;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-
 import java.util.List;
 
 @Mapper(componentModel = "spring", uses = {ProgressCalculatorRegistry.class})
 public interface ProgressMapper {
 
     default ProgressResponseDto toDto(MediaProgress progress) {
-        if (progress instanceof BookProgress bp) {
-            return toDto(bp);
-        } else if (progress instanceof WatchProgress wp) {
-            return toDto(wp);
-        }
-
+        if (progress instanceof BookProgress bp) return toDto(bp);
+        if (progress instanceof WatchProgress wp) return toDto(wp);
         throw new IllegalArgumentException("Unknown progress type: " + progress.getClass());
     }
 
-    default ProgressResponseDto toDto(List<MediaProgress> progressList) {
-        if (progressList == null || progressList.isEmpty()) {
-            return null;
-        }
-
-        return toDto(progressList.getFirst());
+    default ProgressResponseDto toDto(List<MediaProgress> list) {
+        if (list == null || list.isEmpty()) return null;
+        return list.stream()
+                .filter(p -> p instanceof WatchProgress wp && wp.getTotalEpisodes() != null
+                        || p instanceof BookProgress bp && bp.getTotalPages() != null)
+                .findFirst()
+                .map(this::toDto)
+                .orElseGet(() -> toDto(list.getFirst()));
     }
 
-    @Mapping(source = "progress", target = "percent")
+    @Mapping(target = "percent", source = ".")
     BookProgressDto toDto(BookProgress progress);
 
-    @Mapping(source = "progress", target = "percent")
+    @Mapping(target = "percent", source = ".")
     WatchProgressDto toDto(WatchProgress progress);
 
 }

@@ -4,6 +4,8 @@ import com.example.workspace.media_library.model.media.MediaType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
+
 public record CartoonRequestDto(
 
         @NotBlank
@@ -13,9 +15,7 @@ public record CartoonRequestDto(
         @Size(max = 4096)
         String description,
 
-        Integer seasonCount,
-
-        Integer episodeCount
+        List<SeasonRequestDto> seasons
 
 ) implements MediaRequestDto {
 
