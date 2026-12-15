@@ -23,12 +23,12 @@ public class OperationController {
 
     @GetMapping
     public ResponseEntity<PageResponse<OperationResponseDto>> list(
-            @RequestParam Long accountId,
+            @RequestParam(required = false) Long accountId,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return ResponseEntity.ok(operationService.getAllByAccountId(accountId, principal.user().getId(), page, size));
+        return ResponseEntity.ok(operationService.getAll(accountId, principal.user().getId(), page, size));
     }
 
     @GetMapping("/{operationId}")

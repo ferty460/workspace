@@ -25,6 +25,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -72,7 +73,7 @@ class OperationServiceTest {
 
     private OperationResponseDto dto(Long id, Long accountId, OperationType type, String amount) {
         return new OperationResponseDto(id, accountId, type, new BigDecimal(amount),
-                null, null, null);
+                null, null, null, Instant.now());
     }
 
     private OperationResponseDto dtoWithCategory(
@@ -80,7 +81,7 @@ class OperationServiceTest {
             Long categoryId, String categoryName
     ) {
         return new OperationResponseDto(id, accountId, type, new BigDecimal(amount),
-                null, categoryId, categoryName);
+                null, categoryId, categoryName, Instant.now());
     }
 
     @Nested
@@ -443,7 +444,7 @@ class OperationServiceTest {
             when(operationRepository.findAllByAccountAndOwner(eq(1L), eq(7L), any())).thenReturn(page);
             when(operationMapper.toDto(op)).thenReturn(dto(5L, 1L, OperationType.INCOME, "10.00"));
 
-            PageResponse<OperationResponseDto> result = operationService.getAllByAccountId(1L, 7L, 1, 20);
+            PageResponse<OperationResponseDto> result = operationService.getAll(1L, 7L, 1, 20);
 
             assertThat(result.content()).hasSize(1);
             assertThat(result.totalElements()).isEqualTo(1);
@@ -454,7 +455,7 @@ class OperationServiceTest {
         void getAllThrows() {
             when(accountRepository.existsByIdAndOwnerId(1L, 7L)).thenReturn(false);
 
-            assertThatThrownBy(() -> operationService.getAllByAccountId(1L, 7L, 1, 20))
+            assertThatThrownBy(() -> operationService.getAll(1L, 7L, 1, 20))
                     .isInstanceOf(NotFoundException.class);
         }
 

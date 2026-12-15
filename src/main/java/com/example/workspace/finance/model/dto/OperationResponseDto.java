@@ -3,6 +3,7 @@ package com.example.workspace.finance.model.dto;
 import com.example.workspace.finance.model.OperationType;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 public record OperationResponseDto(
 
@@ -12,7 +13,8 @@ public record OperationResponseDto(
         BigDecimal amount,
         String description,
         Long categoryId,
-        String categoryName
+        String categoryName,
+        Instant createdAt
 
 ) {
 }

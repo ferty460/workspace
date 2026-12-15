@@ -14,6 +14,18 @@ public interface OperationRepository extends JpaRepository<Operation, Long> {
 
     @Query("""
         SELECT o FROM Operation o
+        JOIN o.account a
+        WHERE a.owner.id = :ownerId
+          AND (:accountId IS NULL OR a.id = :accountId)
+    """)
+    Page<Operation> findAllByOwner(
+            @Param("ownerId") Long ownerId,
+            @Param("accountId") Long accountId,
+            Pageable pageable
+    );
+
+    @Query("""
+        SELECT o FROM Operation o
         JOIN FETCH o.account a
         WHERE o.id = :id AND a.owner.id = :ownerId
     """)

@@ -34,15 +34,15 @@ public class OperationService {
     private final OperationMapper operationMapper;
 
     @Transactional(readOnly = true)
-    public PageResponse<OperationResponseDto> getAllByAccountId(Long accountId, Long userId, int page, int size) {
-        if (!accountRepository.existsByIdAndOwnerId(accountId, userId)) {
+    public PageResponse<OperationResponseDto> getAll(Long accountId, Long userId, int page, int size) {
+        if (accountId != null && !accountRepository.existsByIdAndOwnerId(accountId, userId)) {
             throw new NotFoundException("Account not found");
         }
 
         PageRequest pageable = PageRequest.of(
                 page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt")
         );
-        Page<Operation> operations = operationRepository.findAllByAccountAndOwner(accountId, userId, pageable);
+        Page<Operation> operations = operationRepository.findAllByOwner(userId, accountId, pageable);
 
         return PageResponse.of(operations.map(operationMapper::toDto));
     }
