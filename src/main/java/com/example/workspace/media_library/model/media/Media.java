@@ -22,6 +22,9 @@ public abstract class Media extends AuditableEntity {
     @Column(length = 4096)
     private String description;
 
+    @Column(length = 2048)
+    private String coverUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "media_type", nullable = false, insertable = false, updatable = false)
     private MediaType type;

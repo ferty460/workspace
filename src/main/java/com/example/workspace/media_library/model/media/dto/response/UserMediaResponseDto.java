@@ -10,6 +10,7 @@ public record UserMediaResponseDto(
         Long mediaId,
         String title,
         MediaType mediaType,
+        String coverUrl,
         MediaStatus status,
         Integer rating,
         boolean favorite,

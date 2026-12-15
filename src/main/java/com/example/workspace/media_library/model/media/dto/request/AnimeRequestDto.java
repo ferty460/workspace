@@ -8,12 +8,14 @@ import java.util.List;
 
 public record AnimeRequestDto(
 
-        @NotBlank
-        @Size(max = 255)
+        @NotBlank @Size(max = 255)
         String title,
 
         @Size(max = 4096)
         String description,
+
+        @Size(max = 2048)
+        String coverUrl,
 
         List<SeasonRequestDto> seasons
 

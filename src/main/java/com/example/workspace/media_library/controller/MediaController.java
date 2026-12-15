@@ -6,11 +6,9 @@ import com.example.workspace.media_library.model.media.dto.request.MediaRequestD
 import com.example.workspace.media_library.model.media.dto.response.MediaResponseDto;
 import com.example.workspace.media_library.service.MediaService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -22,8 +20,7 @@ public class MediaController {
 
     @PostMapping
     public ResponseEntity<MediaResponseDto> create(@Valid @RequestBody MediaRequestDto dto) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mediaService.create(dto));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mediaService.create(dto));
     }
 
     @GetMapping("/{id}")
@@ -35,16 +32,16 @@ public class MediaController {
     public ResponseEntity<PageResponse<MediaResponseDto>> getAll(
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
-            @RequestParam(required = false) MediaType type
+            @RequestParam(required = false) MediaType type,
+            @RequestParam(required = false) String query,
+            @RequestParam(defaultValue = "CREATED_AT") String sortBy,
+            @RequestParam(defaultValue = "DESC") String direction
     ) {
-        return ResponseEntity.ok(mediaService.getAll(page, size, type));
+        return ResponseEntity.ok(mediaService.getAll(page, size, type, query, sortBy, direction));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<MediaResponseDto> update(
-            @PathVariable Long id,
-            @Valid @RequestBody MediaRequestDto dto
-    ) {
+    public ResponseEntity<MediaResponseDto> update(@PathVariable Long id, @Valid @RequestBody MediaRequestDto dto) {
         return ResponseEntity.ok(mediaService.update(id, dto));
     }
 

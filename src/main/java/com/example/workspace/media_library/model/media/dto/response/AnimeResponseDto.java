@@ -10,8 +10,10 @@ public record AnimeResponseDto(
         String title,
         String description,
         MediaType type,
+        String coverUrl,
         Integer totalSeasons,
         Integer totalEpisodes,
         Instant createdAt
 
-) implements MediaResponseDto {}
+) implements MediaResponseDto {
+}

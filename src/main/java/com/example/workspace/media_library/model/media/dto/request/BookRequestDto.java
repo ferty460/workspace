@@ -13,17 +13,18 @@ public record BookRequestDto(
         @Size(max = 4096)
         String description,
 
+        @Size(max = 2048)
+        String coverUrl,
+
         String author,
-
         String isbn,
-
         Integer pageCount
 
 ) implements MediaRequestDto {
 
-        @Override
-        public MediaType type() {
-                return MediaType.BOOK;
-        }
+    @Override
+    public MediaType type() {
+        return MediaType.BOOK;
+    }
 
 }

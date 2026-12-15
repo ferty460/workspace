@@ -15,6 +15,9 @@ public record SeriesRequestDto(
         @Size(max = 4096)
         String description,
 
+        @Size(max = 2048)
+        String coverUrl,
+
         List<SeasonRequestDto> seasons
 
 ) implements MediaRequestDto {

@@ -13,13 +13,16 @@ public record MovieRequestDto(
         @Size(max = 4096)
         String description,
 
+        @Size(max = 2048)
+        String coverUrl,
+
         Integer durationMinutes
 
 ) implements MediaRequestDto {
 
-        @Override
-        public MediaType type() {
-                return MediaType.MOVIE;
-        }
+    @Override
+    public MediaType type() {
+        return MediaType.MOVIE;
+    }
 
 }

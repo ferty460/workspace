@@ -11,6 +11,7 @@ public interface UserMediaMapper {
     @Mapping(source = "media.id", target = "mediaId")
     @Mapping(source = "media.title", target = "title")
     @Mapping(source = "media.type", target = "mediaType")
+    @Mapping(source = "media.coverUrl", target = "coverUrl")
     @Mapping(source = "progressList", target = "progress")
     UserMediaResponseDto toDto(UserMedia userMedia);
 

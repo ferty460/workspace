@@ -10,9 +10,11 @@ public record GameResponseDto(
         String title,
         String description,
         MediaType type,
+        String coverUrl,
         String platform,
         String developer,
         Integer playtimeHours,
         Instant createdAt
 
-) implements MediaResponseDto {}
+) implements MediaResponseDto {
+}

@@ -10,7 +10,9 @@ public record MovieResponseDto(
         String title,
         String description,
         MediaType type,
+        String coverUrl,
         Integer durationMinutes,
         Instant createdAt
 
-) implements MediaResponseDto {}
+) implements MediaResponseDto {
+}

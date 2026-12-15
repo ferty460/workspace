@@ -9,10 +9,12 @@ public record BookResponseDto(
         Long id,
         String title,
         String description,
-        MediaType type,
+        MediaType type, String
+        coverUrl,
         String author,
         String isbn,
         Integer pageCount,
         Instant createdAt
 
-) implements MediaResponseDto {}
+) implements MediaResponseDto {
+}

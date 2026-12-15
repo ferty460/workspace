@@ -11,9 +11,7 @@ import com.example.workspace.media_library.model.media.dto.response.MediaRespons
 import com.example.workspace.media_library.repository.MediaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,40 +25,38 @@ public class MediaService {
 
     @Transactional
     public MediaResponseDto create(MediaRequestDto dto) {
-        Media media = mediaMapper.toEntity(dto);
-        Media saved = mediaRepository.save(media);
-        log.info("Media created: id={}, type={}, title={}",
-                saved.getId(), saved.getType(), saved.getTitle());
-        return mediaMapper.toDto(saved);
+        return mediaMapper.toDto(createEntity(dto));
+    }
+
+    @Transactional
+    public Media createEntity(MediaRequestDto dto) {
+        Media saved = mediaRepository.save(mediaMapper.toEntity(dto));
+        log.info("Media created: id={}, type={}, title={}", saved.getId(), saved.getType(), saved.getTitle());
+
+        return saved;
     }
 
     @Transactional(readOnly = true)
     public MediaResponseDto getById(Long id) {
-        Media media = mediaRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Media not found"));
-        return mediaMapper.toDto(media);
+        return mediaMapper.toDto(mediaRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Media not found")));
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<MediaResponseDto> getAll(int page, int size, MediaType type) {
+    public PageResponse<MediaResponseDto> getAll(
+            int page, int size, MediaType type, String query, String sortBy, String direction
+    ) {
         PageRequest pageable = PageRequest.of(
-                page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt")
+                page - 1, size, Sort.by(parseDirection(direction), parseSort(sortBy))
         );
+        Page<Media> result = mediaRepository.search(type, normalize(query), pageable);
 
-        Page<Media> mediaPage;
-        if (type != null) {
-            mediaPage = mediaRepository.findAllByType(type, pageable);
-        } else {
-            mediaPage = mediaRepository.findAll(pageable);
-        }
-
-        return PageResponse.of(mediaPage.map(mediaMapper::toDto));
+        return PageResponse.of(result.map(mediaMapper::toDto));
     }
 
     @Transactional
     public MediaResponseDto update(Long id, MediaRequestDto dto) {
-        Media existing = mediaRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Media not found"));
+        Media existing = mediaRepository.findById(id).orElseThrow(() -> new NotFoundException("Media not found"));
 
         if (existing.getType() != dto.type()) {
             throw new MediaTypeChangeException(dto.type());
@@ -71,10 +67,7 @@ public class MediaService {
         updated.setCreatedAt(existing.getCreatedAt());
         updated.setUpdatedAt(existing.getUpdatedAt());
 
-        Media saved = mediaRepository.save(updated);
-        log.info("Media updated: id={}, type={}, title={}", saved.getId(), saved.getType(), saved.getTitle());
-
-        return mediaMapper.toDto(saved);
+        return mediaMapper.toDto(mediaRepository.save(updated));
     }
 
     @Transactional
@@ -82,13 +75,31 @@ public class MediaService {
         if (!mediaRepository.existsById(id)) {
             throw new NotFoundException("Media not found");
         }
+
         mediaRepository.deleteById(id);
-        log.info("Media deleted: id={}", id);
     }
 
+    @Transactional(readOnly = true)
     public Media getByIdAsEntity(Long id) {
-        return mediaRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Media not found"));
+        return mediaRepository.findById(id).orElseThrow(() -> new NotFoundException("Media not found"));
+    }
+
+    private String normalize(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private Sort.Direction parseDirection(String value) {
+        return "ASC".equalsIgnoreCase(value) ? Sort.Direction.ASC : Sort.Direction.DESC;
+    }
+
+    private String parseSort(String value) {
+        if (value == null) return "createdAt";
+
+        return switch (value.toUpperCase()) {
+            case "TITLE" -> "title";
+            case "CREATED_AT" -> "createdAt";
+            default -> "createdAt";
+        };
     }
 
 }

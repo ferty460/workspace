@@ -25,6 +25,9 @@ public sealed interface MediaRequestDto
     @Size(max = 4096)
     String description();
 
+    @Size(max = 2048)
+    String coverUrl();
+
     MediaType type();
 
 }

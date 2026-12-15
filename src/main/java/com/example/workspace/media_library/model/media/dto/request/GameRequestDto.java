@@ -6,17 +6,17 @@ import jakarta.validation.constraints.Size;
 
 public record GameRequestDto(
 
-        @NotBlank
-        @Size(max = 255)
+        @NotBlank @Size(max = 255)
         String title,
 
         @Size(max = 4096)
         String description,
 
+        @Size(max = 2048)
+        String coverUrl,
+
         String platform,
-
         String developer,
-
         Integer playtimeHours
 
 ) implements MediaRequestDto {

@@ -8,9 +8,15 @@ public sealed interface MediaResponseDto
         permits AnimeResponseDto, BookResponseDto, CartoonResponseDto, GameResponseDto, MovieResponseDto, SeriesResponseDto {
 
     Long id();
+
     String title();
+
     String description();
+
     MediaType type();
+
+    String coverUrl();
+
     Instant createdAt();
 
 }
